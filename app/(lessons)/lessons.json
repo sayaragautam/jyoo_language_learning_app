@@ -1,0 +1,92 @@
+{
+  "0": {
+    "question" : {
+      "1": "What does Dyoo mean?"
+    },
+    "answer": {
+      "1": {
+        "types": "mcq",
+        "repeat": 1,
+        "looseHeart": [false],
+        "correct": "God",
+        "incorrect": ["Good Morning", "Good Evening", "Thank You"]
+      }
+    }
+  },
+  "1": {
+  "question": {
+    "1" : "How do you say \"Sorry\" in Newari?",
+    "2" : "How do you say \"Welcome\" in Newari?",
+    "3" : "Say \"Sorry, Welcome\" in Newari",
+    "4" : "How do you say \"Stop\" in Newari?"
+  },
+  "answer": {
+    "1": {
+      "types": "mcq",
+      "repeat": 2,
+      "looseHeart": [false, true],
+      "correct": "chya ma",
+      "incorrect": ["binti", "subhay", "ase"]
+    },
+    "2": {
+      "types": "mcq",
+      "repeat": 2,
+      "looseHeart": [false, true],
+      "correct": "lasakusa",
+      "incorrect": ["ase", "chya ma", "binti"]
+    },
+    "3": {
+      "types": "mcq",
+      "repeat": 1,
+      "looseHeart": [true],
+      "correct": "chya ma, lasakusa",
+      "incorrect": ["ase, chya ma", "binti, lasakusa", "mim"]
+    },
+    "4": {
+      "types": "mcq",
+      "repeat": 1,
+      "looseHeart": [false],
+      "correct": "ase",
+      "incorrect": ["subhay", "binti"]
+    }
+  }
+},
+"2": {
+  "question": {
+    "1" : "What does \"Fire\" mean in Newari?",
+    "2" : "Write \"Stop Fire!\" in Newari.",
+    "3" : "What does \"Please\" mean in Newari?",
+    "4" : "Write \"Please Stop\" in Newari."
+  },
+  "answer": {
+    "1": {
+      "types": "mcq",
+      "repeat": 1,
+      "looseHeart": [false],
+      "correct": "mim",
+      "incorrect": ["ase", "lasakusa", "binti"]
+    },
+    "2": {
+      "types": "fitb",
+      "repeat": 1,
+      "looseHeart": [false],
+      "correct": ["ase", "mim!"],
+      "extra": ["lasakusa", "chya ma"]
+      },
+    "3": {
+      "types": "mcq",
+      "repeat": 1,
+      "looseHeart": [false],
+      "correct": "binti",
+      "incorrect" : ["lasakusa", "chya ma", "mim"]
+    },
+    "4": {
+      "types": "fitb",
+      "repeat": 1,
+      "looseHeart": [false],
+      "correct": ["binti", "ase"],
+      "extra": ["lasakusa", "mim", "chya ma"]
+    }
+  }
+}
+}
