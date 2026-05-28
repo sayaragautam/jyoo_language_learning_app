@@ -1,62 +1,102 @@
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import {
+  Baloo2_500Medium,
+  Baloo2_600SemiBold,
+  Baloo2_700Bold,
+  Baloo2_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/baloo-2';
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
+import { Redirect, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/hooks/useColorScheme';
 import TopBarWithLives from '../components/TopBarWithLives';
+import { ToastProvider } from '../components/ToastProvider';
+import { BrandColors } from '../constants/Brand';
 import { LivesProvider } from '../contexts/LivesContext';
 import { PointsProvider } from '../contexts/PointsContext';
-import { useLives } from '../hooks/useLives';
 
+import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { OnboardingProvider } from '../contexts/OnboardingContext';
 import { StreakProvider } from '../contexts/StreakContext';
 import { useOnboarding } from '../hooks/useOnboarding';
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   const [loaded] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+    Baloo2_500Medium,
+    Baloo2_600SemiBold,
+    Baloo2_700Bold,
+    Baloo2_800ExtraBold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
   });
 
   // Wrap everything in OnboardingProvider
   return (
     <ThemeProvider value={DefaultTheme}>
-      <OnboardingProvider>
-        <PointsProvider>
-          <LivesProvider>
-            <StreakProvider>
-              <RootLayoutContent loaded={loaded} />
-            </StreakProvider>
-          </LivesProvider>
-        </PointsProvider>
-      </OnboardingProvider>
+      <AuthProvider>
+        <OnboardingProvider>
+          <PointsProvider>
+            <LivesProvider>
+              <StreakProvider>
+                <ToastProvider>
+                  <RootLayoutContent loaded={loaded} />
+                </ToastProvider>
+              </StreakProvider>
+            </LivesProvider>
+          </PointsProvider>
+        </OnboardingProvider>
+      </AuthProvider>
       <StatusBar style="dark" />
     </ThemeProvider>
   );
 }
 
 function RootLayoutContent({ loaded }: { loaded: boolean }) {
-  const { lives, nextRefill } = useLives();
   const { isOnboardingCompleted, isLoading } = useOnboarding();
+  const { user, isLoading: isAuthLoading } = useAuth();
+  const pathname = usePathname();
+  const hasCompletedOnboarding = user ? user.has_completed_onboarding : isOnboardingCompleted;
+  const needsPassword = !!user && (!user.has_password || user.must_change_password);
 
-  if (!loaded || isLoading) {
+  if (!loaded || isLoading || isAuthLoading) {
     return null;
   }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <View style={{ flex: 1, backgroundColor: 'white' }}>
-        {isOnboardingCompleted && <TopBarWithLives nextRefill={nextRefill} />}
+      <View style={{ flex: 1, backgroundColor: BrandColors.white }}>
+        {user && hasCompletedOnboarding && <TopBarWithLives />}
         <View style={{ flex: 1 }}>
-          <Stack initialRouteName={isOnboardingCompleted ? "(tabs)" : "onboarding"}>
+          {!user && !pathname.startsWith('/login') && !pathname.startsWith('/verify-otp') && <Redirect href="/login" />}
+          {needsPassword && !pathname.startsWith('/set-password') && <Redirect href="/set-password" />}
+          {user && !needsPassword && !hasCompletedOnboarding && !pathname.startsWith('/onboarding') && <Redirect href="/onboarding" />}
+          {user && !needsPassword && hasCompletedOnboarding && (pathname.startsWith('/login') || pathname.startsWith('/verify-otp') || pathname.startsWith('/onboarding') || pathname.startsWith('/set-password')) && <Redirect href="/(tabs)" />}
+          <Stack screenOptions={{ contentStyle: { backgroundColor: BrandColors.white } }}>
             <Stack.Screen name="onboarding" options={{ headerShown: false }} />
             <Stack.Screen name="onboarding-step-1" options={{ headerShown: false }} />
             <Stack.Screen name="onboarding-step-2" options={{ headerShown: false }} />
             <Stack.Screen name="login" options={{ headerShown: false }} />
+            <Stack.Screen name="verify-otp" options={{ headerShown: false }} />
+            <Stack.Screen name="set-password" options={{ headerShown: false }} />
+            <Stack.Screen name="points" options={{ headerShown: false }} />
+            <Stack.Screen name="lives" options={{ headerShown: false }} />
+            <Stack.Screen name="streaks" options={{ headerShown: false }} />
+            <Stack.Screen name="leaderboard" options={{ headerShown: false }} />
+            <Stack.Screen name="friends" options={{ headerShown: false }} />
+            <Stack.Screen name="friend/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="chat" options={{ headerShown: false }} />
+            <Stack.Screen name="progress-report" options={{ headerShown: false }} />
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="(lessons)" options={{ headerShown: false }} />
             <Stack.Screen name="+not-found" options={{ title: "Not Found" }} />
