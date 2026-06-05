@@ -1,0 +1,82 @@
+{% extends "console/base.html" %}
+{% block content %}
+  <section class="panel profile-hero">
+    <div>
+      <div class="profile-name">{{ profile_user.display_name|default:profile_user.username }}</div>
+      <div class="muted">{{ profile_user.phone_number }}{% if profile_user.email %} · {{ profile_user.email }}{% endif %}</div>
+      <div class="progress-track"><div class="progress-fill" style="width: {{ completion_percent }}%"></div></div>
+      <div class="muted">{{ completion_percent }}% active lesson completion</div>
+    </div>
+    <div class="button-row">
+      {% for label, href, enabled in actions %}
+        <a class="button {% if not enabled %}disabled{% endif %}" href="{% if enabled %}{{ href }}{% else %}#{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section grid">
+    {% for label, value, hint in stats %}
+      <div class="stat"><div class="value">{{ value }}</div><div class="label">{{ label }}</div><div class="hint">{{ hint }}</div></div>
+    {% endfor %}
+  </section>
+
+  <section class="section split">
+    <div class="panel">
+      <h2>Lesson progress</h2>
+      <table>
+        <thead><tr><th>Lesson</th><th>Status</th><th>Score</th><th>Completed</th></tr></thead>
+        <tbody>
+          {% for item in progress_rows %}
+            <tr>
+              <td>
+                {% if item.lesson_admin_url %}
+                  <a class="inline-link" href="{{ item.lesson_admin_url }}">{{ item.lesson_title }}</a>
+                {% else %}
+                  {{ item.lesson_title }}
+                {% endif %}
+              </td>
+              <td>{% if item.row.is_completed %}<span class="badge ok">complete</span>{% else %}<span class="badge warn">started</span>{% endif %}</td>
+              <td>{{ item.row.score }}</td>
+              <td>{{ item.row.completed_at|date:"M d, H:i"|default:"-" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4">No lesson progress yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2>Profile status</h2>
+      <table>
+        <tbody>
+          <tr><th>Onboarding</th><td>{% if profile_user.has_completed_onboarding %}<span class="badge ok">complete</span>{% else %}<span class="badge warn">pending</span>{% endif %}</td></tr>
+          <tr><th>Starting level</th><td>{{ profile_user.starting_level|default:"-" }}</td></tr>
+          <tr><th>Learning</th><td>{{ profile_user.learning_language }}</td></tr>
+          <tr><th>Avatar mood</th><td>{{ profile_user.avatar_mood }}</td></tr>
+          <tr><th>Staff</th><td>{% if profile_user.is_staff %}<span class="badge info">staff</span>{% else %}-{% endif %}</td></tr>
+          <tr><th>Groups</th><td>{% for group in profile_user.groups.all %}{{ group.name }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section panel">
+    <h2>Friend activity</h2>
+    <table>
+      <thead><tr><th>Requester</th><th>Receiver</th><th>Status</th><th>Created</th></tr></thead>
+      <tbody>
+        {% for request in recent_requests %}
+          <tr>
+            <td>{{ request.requester.display_name|default:request.requester.username }}</td>
+            <td>{{ request.receiver.display_name|default:request.receiver.username }}</td>
+            <td><span class="badge info">{{ request.status }}</span></td>
+            <td>{{ request.created_at|date:"M d, H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4">No friend requests yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

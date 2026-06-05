@@ -1,0 +1,25 @@
+{% extends "console/base.html" %}
+{% block content %}
+  <section class="grid">
+    {% for label, value, hint in stats %}
+      <div class="stat">
+        <div class="value">{{ value }}</div>
+        <div class="label">{{ label }}</div>
+        <div class="hint">{{ hint }}</div>
+      </div>
+    {% endfor %}
+  </section>
+
+  <section class="section">
+    <h2>Command center</h2>
+    <div class="cards">
+      {% for card in cards %}
+        <a class="card {% if not card.enabled %}disabled{% endif %}" href="{% if card.enabled %}{{ card.href }}{% else %}#{% endif %}">
+          <h3>{{ card.title }}</h3>
+          <p>{{ card.body }}</p>
+          {% if not card.enabled %}<span class="badge warn">No permission</span>{% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

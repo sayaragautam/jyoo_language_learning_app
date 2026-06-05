@@ -1,0 +1,35 @@
+{% extends "console/base.html" %}
+{% block content %}
+  <section class="cards">
+    <div class="card">
+      <h3>AI/TTS provider</h3>
+      {% if active_ai %}
+        <p><strong>{{ active_ai.name }}</strong></p>
+        <p>Gemini model: {{ active_ai.gemini_model }}</p>
+        <p>Gemini key: {% if active_ai.gemini_api_key %}<span class="badge ok">set</span>{% else %}<span class="badge warn">missing</span>{% endif %}</p>
+        <p>TTS cookie: {% if active_ai.crikk_tts_cookie %}<span class="badge ok">set</span>{% else %}<span class="badge warn">missing</span>{% endif %}</p>
+      {% else %}
+        <p>No active database provider config. Environment variables may still be used.</p>
+      {% endif %}
+    </div>
+    <div class="card">
+      <h3>Game rule profile</h3>
+      {% if active_rules %}
+        <p><strong>{{ active_rules.name }}</strong></p>
+        <p>{{ active_rules.max_lives }} hearts, {{ active_rules.default_lesson_points }} default lesson points.</p>
+        <p>{{ active_rules.streak_grace_hours }} hour streak grace window.</p>
+      {% else %}
+        <p>No active database game rule config. Backend defaults are currently used.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="section panel">
+    <h2>Settings operations</h2>
+    <div class="button-row">
+      {% for label, href, enabled in actions %}
+        <a class="button {% if not enabled %}disabled{% endif %}" href="{% if enabled %}{{ href }}{% else %}#{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

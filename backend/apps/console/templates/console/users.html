@@ -1,0 +1,44 @@
+{% extends "console/base.html" %}
+{% block content %}
+  <section class="grid">
+    {% for label, value, hint in stats %}
+      <div class="stat"><div class="value">{{ value }}</div><div class="label">{{ label }}</div><div class="hint">{{ hint }}</div></div>
+    {% endfor %}
+  </section>
+
+  <section class="section panel">
+    <h2>User operations</h2>
+    <div class="button-row">
+      {% for label, href, enabled in actions %}
+        <a class="button {% if not enabled %}disabled{% endif %}" href="{% if enabled %}{{ href }}{% else %}#{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section panel">
+    <h2>User profiles</h2>
+    <form class="search" method="get">
+      <input name="q" value="{{ query }}" placeholder="Search name, phone, username, or email">
+      <button class="button secondary" type="submit">Search</button>
+      {% if query %}<a class="button" href="{% url 'console:users' %}">Clear</a>{% endif %}
+    </form>
+    <table>
+      <thead><tr><th>User</th><th>Phone</th><th>Points</th><th>Streak</th><th>Onboarding</th><th>Staff</th><th>Joined</th></tr></thead>
+      <tbody>
+        {% for item in users %}
+          <tr>
+            <td><a class="inline-link" href="{% url 'console:user_profile' item.id %}">{{ item.display_name|default:item.username }}</a></td>
+            <td>{{ item.phone_number }}</td>
+            <td>{{ item.game_state.points|default:0 }}</td>
+            <td>{{ item.game_state.streak|default:0 }}</td>
+            <td>{% if item.has_completed_onboarding %}<span class="badge ok">done</span>{% else %}<span class="badge warn">pending</span>{% endif %}</td>
+            <td>{% if item.is_staff %}<span class="badge info">staff</span>{% else %}-{% endif %}</td>
+            <td>{{ item.date_joined|date:"M d, H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7">No users found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

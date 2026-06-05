@@ -1,0 +1,35 @@
+{% extends "console/base.html" %}
+{% block content %}
+  <section class="grid">
+    {% for label, value, hint in stats %}
+      <div class="stat"><div class="value">{{ value }}</div><div class="label">{{ label }}</div><div class="hint">{{ hint }}</div></div>
+    {% endfor %}
+  </section>
+
+  <section class="section panel">
+    <h2>Active logic</h2>
+    {% if active_rules %}
+      <table>
+        <tbody>
+          <tr><th>Name</th><td>{{ active_rules.name }}</td></tr>
+          <tr><th>Max lives</th><td>{{ active_rules.max_lives }}</td></tr>
+          <tr><th>Life refill seconds</th><td>{{ active_rules.life_refill_seconds }}</td></tr>
+          <tr><th>Default lesson points</th><td>{{ active_rules.default_lesson_points }}</td></tr>
+          <tr><th>Max practice award</th><td>{{ active_rules.max_practice_award }}</td></tr>
+          <tr><th>Streak grace hours</th><td>{{ active_rules.streak_grace_hours }}</td></tr>
+        </tbody>
+      </table>
+    {% else %}
+      <p>No active rule config. Backend defaults are currently used.</p>
+    {% endif %}
+  </section>
+
+  <section class="section panel">
+    <h2>Rule operations</h2>
+    <div class="button-row">
+      {% for label, href, enabled in actions %}
+        <a class="button {% if not enabled %}disabled{% endif %}" href="{% if enabled %}{{ href }}{% else %}#{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

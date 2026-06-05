@@ -1,0 +1,37 @@
+{% extends "console/base.html" %}
+{% block content %}
+  <section class="grid">
+    {% for label, value, hint in stats %}
+      <div class="stat"><div class="value">{{ value }}</div><div class="label">{{ label }}</div><div class="hint">{{ hint }}</div></div>
+    {% endfor %}
+  </section>
+
+  <section class="section panel">
+    <h2>Content tools</h2>
+    <div class="button-row">
+      {% for label, href, enabled in actions %}
+        <a class="button {% if not enabled %}disabled{% endif %}" href="{% if enabled %}{{ href }}{% else %}#{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section panel">
+    <h2>Lesson map</h2>
+    <table>
+      <thead><tr><th>Lesson</th><th>Section</th><th>Questions</th><th>Status</th><th>Order</th></tr></thead>
+      <tbody>
+        {% for lesson in lessons %}
+          <tr>
+            <td>{{ lesson.title }}</td>
+            <td>{{ lesson.section_title }}</td>
+            <td>{{ lesson.questions.count }}</td>
+            <td>{% if lesson.is_active %}<span class="badge ok">active</span>{% else %}<span class="badge warn">draft</span>{% endif %}</td>
+            <td>{{ lesson.order }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5">No lessons yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

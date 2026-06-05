@@ -1,0 +1,79 @@
+{% extends "console/base.html" %}
+{% block content %}
+  <section class="grid">
+    {% for label, value, hint in stats %}
+      <div class="stat"><div class="value">{{ value }}</div><div class="label">{{ label }}</div><div class="hint">{{ hint }}</div></div>
+    {% endfor %}
+  </section>
+
+  <section class="section panel">
+    <h2>Analytics operations</h2>
+    <div class="button-row">
+      {% for label, href, enabled in actions %}
+        <a class="button {% if not enabled %}disabled{% endif %}" href="{% if enabled %}{{ href }}{% else %}#{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section split">
+    <div class="panel">
+      <h2>Daily completions</h2>
+      <div class="chart">
+        {% for row in daily_rows %}
+          <div class="bar-row">
+            <span>{{ row.day|date:"M d" }}</span>
+            <div class="bar-track"><div class="bar-fill" style="width: {{ row.completion_width }}%"></div></div>
+            <strong>{{ row.completions }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>New users</h2>
+      <div class="chart">
+        {% for row in daily_rows %}
+          <div class="bar-row">
+            <span>{{ row.day|date:"M d" }}</span>
+            <div class="bar-track"><div class="bar-fill alt" style="width: {{ row.new_user_width }}%"></div></div>
+            <strong>{{ row.new_users }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="section split">
+    <div class="panel">
+      <h2>Streak distribution</h2>
+      <div class="chart">
+        {% for bucket in streak_buckets %}
+          <div class="bar-row">
+            <span>{{ bucket.label }} days</span>
+            <div class="bar-track"><div class="bar-fill mint" style="width: {{ bucket.width }}%"></div></div>
+            <strong>{{ bucket.count }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Top learners</h2>
+      <table>
+        <thead><tr><th>User</th><th>Points</th><th>Streak</th><th>Lives</th></tr></thead>
+        <tbody>
+          {% for state in top_learners %}
+            <tr>
+              <td><a class="inline-link" href="{% url 'console:user_profile' state.user.id %}">{{ state.user.display_name|default:state.user.username }}</a></td>
+              <td>{{ state.points }}</td>
+              <td>{{ state.streak }}</td>
+              <td>{{ state.lives }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4">No learner game state yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}
