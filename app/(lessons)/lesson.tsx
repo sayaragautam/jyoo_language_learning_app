@@ -1,36 +1,91 @@
-import { Audio } from 'expo-av';
+import { Ionicons } from '@expo/vector-icons';
+import { createAudioPlayer } from 'expo-audio';
+import * as Speech from 'expo-speech';
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Animated, BackHandler, Easing, Pressable, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, BackHandler, Easing, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomButton from "../../components/CustomButton";
+import { JyooMascot } from "../../components/JyooMascot";
+import { RewardLottie } from "../../components/RewardLottie";
+import { BrandColors, BrandFonts } from "../../constants/Brand";
 import { useDisplayLives } from "../../contexts/LivesContext";
 import { usePoints } from "../../contexts/PointsContext";
 import { useStreak } from "../../contexts/StreakContext";
 import { useCompletedLessons } from "../../hooks/useCompletedLessons";
 import { useLives } from "../../hooks/useLives";
-import lessonsData from "./lessons.json";
+import { api, AiLessonSummaryResponse, AiReviewResponse, AiTutorPayload, AiTutorResponse, BackendLesson } from "../../lib/api";
+import trophyAnimation from "../../assets/media/Trophy.lottie";
 
 import "../globals.css";
 
-// Helper to play sound using expo-av
+const DEVANAGARI_FALLBACK: Record<string, string> = {
+  ase: "असे",
+  baa: "बा",
+  binti: "बिन्ती",
+  biu: "बिउ",
+  chaa: "चा",
+  chha: "छ",
+  chhen: "छें",
+  chhota: "छोटा",
+  "chya ma": "छ्य मा",
+  dabu: "दाबु",
+  dega: "देग",
+  "dega neta": "देग नेता",
+  dha: "धा",
+  gana: "गन",
+  guli: "गुलि",
+  ja: "जा",
+  ji: "जि",
+  "ji Nepalbhasa sikay": "जि नेपालभाषा सिकय",
+  jwa: "ज्व",
+  jyu: "ज्यु",
+  kha: "ख",
+  lapte: "लप्ते",
+  lasakusa: "लसकुसा",
+  maa: "मा",
+  maha: "मह",
+  makhu: "मखु",
+  mim: "मिम",
+  mitho: "मिठो",
+  na: "न",
+  Nepalbhasa: "नेपालभाषा",
+  neta: "नेता",
+  nya: "न्य",
+  puna: "पुना",
+  ramro: "राम्रो",
+  samjhay: "सम्झय",
+  sasto: "सस्तो",
+  sikay: "सिकय",
+  subhay: "सुभाय",
+  "subhay yana": "सुभाय याना",
+  thulo: "थुलो",
+  thwo: "थ्वो",
+  wa: "वा",
+  ya: "या",
+  yana: "याना",
+};
+
+function shuffled<T>(items: T[]) {
+  const copy = [...items];
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [copy[index], copy[swapIndex]] = [copy[swapIndex], copy[index]];
+  }
+  return copy;
+}
+
+// Helper to play short lesson feedback sounds.
 async function playSound(type: 'correct' | 'incorrect') {
   try {
-    const sound = new Audio.Sound();
     const file = type === 'correct'
       ? require('../../assets/media/correct.mp3')
       : require('../../assets/media/incorrect.mp3');
-    await sound.loadAsync(file);
-    await sound.playAsync();
-    sound.setOnPlaybackStatusUpdate((status: any) => {
-      if (status.isLoaded && status.didJustFinish) {
-        sound.unloadAsync();
-      }
-    });
-  } catch (e) {
-    console.error('Error playing sound:', e);
-    // Ignore sound errors in production
-  }
+    const player = createAudioPlayer(file, { keepAudioSessionActive: true });
+    player.volume = type === 'correct' ? 0.72 : 0.58;
+    player.play();
+    setTimeout(() => player.remove(), 2500);
+  } catch {}
 }
 
 // Helper to check if a question is "at risk" (not safe)
@@ -46,11 +101,96 @@ function isQuestionAtRisk(answerData: any, appearance: number) {
   return true;
 }
 
+function getPlayableLessonPhrase(text: string | string[] | undefined | null, devanagari?: string) {
+  const visiblePhrase = Array.isArray(text) ? text.join(" ") : String(text || "").trim()
+  const cleanPhrase = visiblePhrase.replace(/[?!.,]/g, "").trim()
+  const phrase = devanagari || DEVANAGARI_FALLBACK[visiblePhrase] || DEVANAGARI_FALLBACK[cleanPhrase]
+  if (!visiblePhrase || !phrase) return null
+  return { visiblePhrase, phrase }
+}
+
+function quotedPromptTarget(prompt: string) {
+  const match = prompt.match(/"([^"]+)"|'([^']+)'/)
+  return (match?.[1] || match?.[2] || "").trim()
+}
+
+function localCoachHint(prompt: string, questionType: "mcq" | "fitb"): AiTutorResponse {
+  const cleanPrompt = String(prompt || "").trim()
+  const promptLower = cleanPrompt.toLowerCase()
+  const target = quotedPromptTarget(cleanPrompt)
+  let message = "Use the prompt direction: meaning, phrase, or word order."
+
+  if (questionType === "fitb") {
+    message = target
+      ? `Build the phrase for ${target}; keep the word order tight.`
+      : "Fill each blank with one lesson word; keep the phrase order tight."
+  } else if (promptLower.includes("what does") || promptLower.includes("mean")) {
+    message = "Translate the quoted Nepalbhasa word; choose the English meaning."
+  } else if (promptLower.includes("how do you say") || promptLower.includes("how do i say")) {
+    message = target
+      ? `Look for the Nepalbhasa phrase for ${target}; skip different ideas.`
+      : "Look for the Nepalbhasa phrase, not the English meaning."
+  } else if (promptLower.includes("choose")) {
+    message = target
+      ? `Match the whole meaning of ${target}; watch extra words.`
+      : "Match the whole prompt meaning; watch extra or missing words."
+  }
+
+  return { source: "local", title: "Small clue", message }
+}
+
+function isWeakHintMessage(message: string) {
+  const normalized = String(message || "").toLowerCase()
+  return (
+    !normalized.trim() ||
+    normalized.includes("do it on your own") ||
+    normalized.includes("figure it out") ||
+    normalized.includes("try yourself") ||
+    normalized.includes("trust yourself") ||
+    normalized.includes("you already know")
+  )
+}
+
+function toPlayableLesson(lesson: BackendLesson) {
+  const question: Record<string, string> = {};
+  const answer: Record<string, any> = {};
+
+  lesson.questions
+    .slice()
+    .sort((a, b) => a.order - b.order)
+    .forEach((item, index) => {
+      const key = String(index + 1);
+      const correct = item.question_type === "fitb" ? item.correct_answer : item.correct_answer[0];
+      const correctList = Array.isArray(item.correct_answer) ? item.correct_answer : [String(item.correct_answer)];
+      question[key] = item.prompt;
+      answer[key] = {
+        id: item.id,
+        types: item.question_type,
+        repeat: item.repeat || 1,
+        looseHeart: item.loose_heart?.length ? item.loose_heart : [true],
+        pronunciations: item.pronunciations || {},
+        correct,
+        incorrect: item.question_type === "mcq" ? item.choices.filter((choice) => !correctList.includes(choice)) : [],
+        extra: item.question_type === "fitb" ? item.choices.filter((choice) => !correctList.includes(choice)) : [],
+        explanation: item.explanation,
+      };
+    });
+
+  return {
+    title: lesson.title,
+    content: lesson.description,
+    question,
+    answer,
+  };
+}
+
 export default function LessonScreen() {
   const { id } = useLocalSearchParams()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const [lesson, setLesson] = useState<any>(null)
+  const [isLoadingLesson, setIsLoadingLesson] = useState(true)
+  const [lessonError, setLessonError] = useState<string | null>(null)
   const [currentQ, setCurrentQ] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null)
@@ -69,26 +209,140 @@ export default function LessonScreen() {
   const [pointsAmount, setPointsAmount] = useState(5); // Track whether showing 5 or 50 points
   // Animation refs
   const anim = useRef(new Animated.Value(1)).current
-  const transitionAnim = useRef(new Animated.Value(0)).current
+  const transitionAnim = useRef(new Animated.Value(1)).current
   const shakeAnim = useRef(new Animated.Value(0)).current
   const slideOutAnim = useRef(new Animated.Value(0)).current
   const slideInAnim = useRef(new Animated.Value(100)).current
-  const { lives, spendLife, spendLifeSync, nextRefill } = useLives()
+  const { lives, spendLifeSync } = useLives()
   const { displayLives, updateDisplayLives } = useDisplayLives() // Use context for immediate UI updates
   const [localLives, setLocalLives] = useState(lives) // Local lives state for component-level logic
   const [showOutOfLives, setShowOutOfLives] = useState(false)
   const [showBackConfirm, setShowBackConfirm] = useState(false)
+  const [aiCoach, setAiCoach] = useState<AiTutorResponse | null>(null)
+  const [showMistakeCoach, setShowMistakeCoach] = useState(false)
+  const [isAiLoading, setIsAiLoading] = useState(false)
+  const [isExplainLoading, setIsExplainLoading] = useState(false)
+  const [lastWrongAnswer, setLastWrongAnswer] = useState<string[]>([])
+  const [hintsUsed, setHintsUsed] = useState<Record<string, boolean>>({})
+  const [mistakeCount, setMistakeCount] = useState(0)
+  const [earnedPoints, setEarnedPoints] = useState(0)
+  const [completionPoints, setCompletionPoints] = useState(50)
+  const [isLessonComplete, setIsLessonComplete] = useState(false)
+  const [completionSummary, setCompletionSummary] = useState<AiLessonSummaryResponse | null>(null)
+  const [isSummaryLoading, setIsSummaryLoading] = useState(false)
+  const [reviewPack, setReviewPack] = useState<AiReviewResponse | null>(null)
+  const [isReviewLoading, setIsReviewLoading] = useState(false)
+  const [spokenText, setSpokenText] = useState<string | null>(null)
+  const [mistakeItems, setMistakeItems] = useState<Record<string, unknown>[]>([])
   const backConfirmAnim = useRef(new Animated.Value(0)).current
   const { markLessonCompleted } = useCompletedLessons() // Track completed lessons
-  const { addPoints } = usePoints();
-  const { incrementStreak } = useStreak(); // Add streak functionality
+  const { setPoints } = usePoints();
+  const { setStreak } = useStreak(); // Server is source of truth for streak.
   const pointsAnim = useRef(new Animated.Value(0)).current;
+
+  const completeLessonEverywhere = useCallback((lessonId: string, completionPoints = 50) => {
+    markLessonCompleted(lessonId)
+    api
+      .completeLesson(lessonId, completionPoints)
+      .then(({ points, streak }) => {
+        setPoints(points)
+        setStreak(streak)
+        if (streak > 0) {
+          ;(globalThis as any).showStreakMet = streak
+        }
+      })
+      .catch(() => {
+        // Local progress remains the source of truth while offline.
+      })
+  }, [markLessonCompleted, setPoints, setStreak])
+
+  const finishLesson = useCallback((finalQuestionPoints = 0) => {
+    const totalPoints = 50 + earnedPoints + finalQuestionPoints
+    transitionAnim.setValue(1)
+    slideOutAnim.setValue(0)
+    slideInAnim.setValue(100)
+    setCompletionPoints(totalPoints)
+    const lessonId = Array.isArray(id) ? id[0] : id
+    if (lessonId) {
+      completeLessonEverywhere(String(lessonId), totalPoints)
+    }
+    setPointsAmount(totalPoints)
+    setJustAwardedPoints(true)
+    pointsAnim.setValue(1)
+    Animated.timing(pointsAnim, {
+      toValue: 0,
+      duration: 1200,
+      useNativeDriver: true,
+    }).start(() => setJustAwardedPoints(false))
+
+    setIsLessonComplete(true)
+    setIsSummaryLoading(true)
+    api
+      .aiLessonSummary({
+        lesson_title: lesson?.title || "Jyoo lesson",
+        total_questions: questionOrder.length || 1,
+        mistakes: mistakeCount,
+        hints_used: Object.keys(hintsUsed).length,
+      })
+      .then(setCompletionSummary)
+      .catch(() => {
+        setCompletionSummary({
+          source: "local",
+          title: "Lesson complete",
+          message: "Good finish. Jyoo found your next practice step.",
+          next_step: mistakeCount > 0 ? "Review missed words once." : "Start the next lesson.",
+        })
+      })
+      .finally(() => setIsSummaryLoading(false))
+  }, [completeLessonEverywhere, earnedPoints, hintsUsed, id, lesson?.title, mistakeCount, pointsAnim, questionOrder.length, slideInAnim, slideOutAnim, transitionAnim])
+
+  const speakNewari = useCallback((text: string | string[] | undefined | null, devanagari?: string) => {
+    const playable = getPlayableLessonPhrase(text, devanagari)
+    if (!playable) return
+    setSpokenText(playable.visiblePhrase)
+    const fallbackSpeech = () => {
+      Speech.stop()
+      Speech.speak(playable.phrase, {
+        language: "ne-NP",
+        rate: 0.86,
+        pitch: 1.18,
+        onDone: () => setSpokenText(null),
+        onStopped: () => setSpokenText(null),
+        onError: () => setSpokenText(null),
+      })
+    }
+    api
+      .tts({ text: playable.phrase })
+      .then(async ({ audio_base64, mime_type }) => {
+        const player = createAudioPlayer(`data:${mime_type};base64,${audio_base64}`)
+        player.volume = 0.94
+        player.play()
+        setTimeout(() => {
+          player.remove()
+          setSpokenText(null)
+        }, 6000)
+      })
+      .catch(fallbackSpeech)
+  }, [])
 
   useEffect(() => {
     let lessonId = Array.isArray(id) ? id[0] : id
+    let isMounted = true
 
-    if (lessonId && lessonsData[lessonId as keyof typeof lessonsData]) {
-      const loadedLesson = lessonsData[lessonId as keyof typeof lessonsData]
+    const loadLesson = async () => {
+      setIsLoadingLesson(true)
+      setLessonError(null)
+      try {
+        const { lessons } = await api.lessons()
+        const backendLesson = lessons.find((item) => String(item.id) === String(lessonId))
+        if (!isMounted) return
+        if (!backendLesson) {
+          setLesson(null)
+          setLessonError("Jyoo could not find that lesson in Django.")
+          return
+        }
+
+        const loadedLesson = toPlayableLesson(backendLesson)
 
       // Generate question order based on repetition
       const generateQuestionOrder = () => {
@@ -177,18 +431,48 @@ export default function LessonScreen() {
       setSelected(null)
       setIsCorrect(null)
       setSelectedOptions([])
+      setAiCoach(null)
+      setShowMistakeCoach(false)
+      setLastWrongAnswer([])
+      setHintsUsed({})
+      setMistakeCount(0)
+      setEarnedPoints(0)
+      setCompletionPoints(50)
+      setIsLessonComplete(false)
+      setCompletionSummary(null)
+      setReviewPack(null)
+      setMistakeItems([])
+      setLastWrongAnswer([])
+      setSpokenText(null)
       setAnswerType(initialType)
       setPointsAmount(5) // Reset points amount to default
+      } catch (error) {
+        if (!isMounted) return
+        setLesson(null)
+        setLessonError(error instanceof Error ? error.message : "Could not load lesson.")
+      } finally {
+        if (isMounted) setIsLoadingLesson(false)
+      }
+    }
+
+    if (lessonId) {
+      loadLesson()
     } else {
       setLesson(null)
+      setLessonError("No lesson selected.")
+      setIsLoadingLesson(false)
+    }
+
+    return () => {
+      isMounted = false
     }
   }, [id])
 
   // Detect if this lesson has questions/answers
-  const questions = lesson?.question || { 1: lesson?.title }
-  const answers = lesson?.answer || {
+  const questions = useMemo(() => lesson?.question || { 1: lesson?.title }, [lesson])
+  const answers = useMemo(() => lesson?.answer || {
     1: { correct: lesson?.content, incorrect: [] },
-  }
+  }, [lesson])
   
   // Use the generated question order instead of simple index
   const qKey = questionOrder[currentQ] || Object.keys(questions)[0] || "1"
@@ -196,12 +480,165 @@ export default function LessonScreen() {
   const answerData = (answers as any)[qKey]
   
   // Get current appearance count for this question
-  const currentAppearance = questionAppearances[qKey] || 0
-
   // Set answer type based on the question - use answerData directly
   const correct = answerData?.correct
-  const incorrect = answerData?.incorrect || []
-  const extra = answerData?.extra || []
+  const incorrect = useMemo(() => answerData?.incorrect || [], [answerData])
+  const extra = useMemo(() => answerData?.extra || [], [answerData])
+
+  const currentLessonId = Array.isArray(id) ? id[0] : id
+  const currentCorrectAnswers = useMemo(() => {
+    if (Array.isArray(correct)) return correct.map(String)
+    return correct ? [String(correct)] : []
+  }, [correct])
+  const currentChoices = useMemo(() => {
+    const values = answerType === "fitb" ? [...currentCorrectAnswers, ...extra] : [...currentCorrectAnswers, ...incorrect]
+    return Array.from(new Set(values.map(String))).slice(0, 10)
+  }, [answerType, currentCorrectAnswers, extra, incorrect])
+
+  const rememberMistake = useCallback((selectedAnswer: string[]) => {
+    setMistakeItems((items) => [
+      ...items,
+      {
+        prompt: String(qText || ""),
+        selected_answer: selectedAnswer,
+        correct_answer: currentCorrectAnswers,
+        choices: currentChoices,
+      },
+    ].slice(-8))
+  }, [currentChoices, currentCorrectAnswers, qText])
+
+  const askJyooReview = useCallback(async () => {
+    const weakItems = mistakeItems.length
+      ? mistakeItems
+      : questionOrder.slice(0, 5).map((key) => {
+          const item = (answers as any)[key]
+          const correctValue = Array.isArray(item?.correct) ? item.correct : item?.correct ? [item.correct] : []
+          return {
+            prompt: questions[key as keyof typeof questions],
+            correct_answer: correctValue,
+            choices: Array.from(new Set([...correctValue, ...(item?.incorrect || []), ...(item?.extra || [])])).slice(0, 4),
+          }
+        })
+    if (!weakItems.length || isReviewLoading) return
+    setIsReviewLoading(true)
+    try {
+      const response = await api.aiPersonalizedReview({ weak_items: weakItems })
+      setReviewPack(response)
+    } catch {
+      setReviewPack({
+        source: "local",
+        title: "Jyoo review",
+        questions: weakItems.slice(0, 3).map((item) => ({
+          prompt: String(item.prompt || "Review this phrase"),
+          question_type: "mcq",
+          correct_answer: Array.isArray(item.correct_answer) ? item.correct_answer.map(String).slice(0, 1) : [],
+          choices: Array.isArray(item.choices) ? item.choices.map(String).slice(0, 4) : [],
+        })),
+      })
+    } finally {
+      setIsReviewLoading(false)
+    }
+  }, [answers, isReviewLoading, mistakeItems, questionOrder, questions])
+
+  const aiPayload = useCallback(
+    (selectedAnswer: string[] = [], includeAnswer = true): AiTutorPayload | null => {
+      if (!currentLessonId || !qText || currentCorrectAnswers.length === 0) return null
+      const payload: AiTutorPayload = {
+        lesson_id: String(currentLessonId),
+        question_id: answerData?.id,
+        prompt: String(qText),
+        question_type: answerType,
+        choices: currentChoices,
+        selected_answer: selectedAnswer,
+      }
+      if (includeAnswer) payload.correct_answer = currentCorrectAnswers
+      return payload
+    },
+    [answerData?.id, answerType, currentChoices, currentCorrectAnswers, currentLessonId, qText],
+  )
+
+  const advanceAfterCorrect = useCallback((questionPoints = 0) => {
+    setShowMistakeCoach(false)
+    const newAppearances = { ...questionAppearances, [qKey]: (questionAppearances[qKey] || 0) + 1 }
+    setQuestionAppearances(newAppearances)
+
+    if (currentQ >= questionOrder.length - 1) {
+      finishLesson(questionPoints)
+      return
+    }
+
+    Animated.parallel([
+      Animated.timing(slideOutAnim, {
+        toValue: -100,
+        duration: 220,
+        useNativeDriver: true,
+        easing: Easing.out(Easing.ease),
+      }),
+      Animated.timing(slideInAnim, {
+        toValue: 0,
+        duration: 220,
+        useNativeDriver: true,
+        easing: Easing.out(Easing.ease),
+      }),
+    ]).start()
+
+    setTimeout(() => {
+      slideOutAnim.setValue(0)
+      slideInAnim.setValue(100)
+      transitionAnim.setValue(1)
+      setDisplayAppearances(newAppearances)
+      setSelected(null)
+      setSelectedOptions([])
+      setIsCorrect(null)
+      setAiCoach(null)
+      setCurrentQ((value) => Math.min(value + 1, questionOrder.length - 1))
+    }, 260)
+  }, [currentQ, finishLesson, qKey, questionAppearances, questionOrder.length, slideInAnim, slideOutAnim, transitionAnim])
+
+  const askJyooHint = useCallback(async () => {
+    const payload = aiPayload([], false)
+    if (!payload || isAiLoading || hintsUsed[qKey]) return
+    setIsAiLoading(true)
+    try {
+      const response = await api.aiHint(payload)
+      const leakedAnswer = currentCorrectAnswers.some((answer) =>
+        response.message.toLowerCase().includes(answer.toLowerCase()),
+      )
+      const localHint = localCoachHint(String(qText || ""), answerType)
+      setAiCoach(
+        leakedAnswer || isWeakHintMessage(response.message)
+          ? localHint
+          : response,
+      )
+      setHintsUsed((current) => ({ ...current, [qKey]: true }))
+    } catch {
+      setAiCoach(localCoachHint(String(qText || ""), answerType))
+      setHintsUsed((current) => ({ ...current, [qKey]: true }))
+    } finally {
+      setIsAiLoading(false)
+    }
+  }, [aiPayload, answerType, currentCorrectAnswers, hintsUsed, isAiLoading, qKey, qText])
+
+  const askJyooExplanation = useCallback(async () => {
+    const payload = aiPayload(lastWrongAnswer, false)
+    if (!payload || isExplainLoading || !lastWrongAnswer.length) return
+    setIsExplainLoading(true)
+    try {
+      const response = await api.aiExplainWrongAnswer(payload)
+      const leakedAnswer = currentCorrectAnswers.some((answer) =>
+        response.message.toLowerCase().includes(answer.toLowerCase()),
+      )
+      setAiCoach(
+        leakedAnswer
+          ? { source: "local", title: "Try again", message: "That choice does not match the prompt direction. Compare the sound pattern, then retry." }
+          : response,
+      )
+    } catch {
+      setAiCoach({ source: "local", title: "Try again", message: "Compare the missed choice with the lesson phrase, then try one cleaner match." })
+    } finally {
+      setIsExplainLoading(false)
+    }
+  }, [aiPayload, currentCorrectAnswers, isExplainLoading, lastWrongAnswer])
 
   // Set answer type when question changes
   useEffect(() => {
@@ -210,6 +647,9 @@ export default function LessonScreen() {
     const newType = answerData.types === "fitb" ? "fitb" : "mcq"
     setAnswerType(newType)
     setSelectedOptions([])
+    setAiCoach(null)
+    setShowMistakeCoach(false)
+    setLastWrongAnswer([])
   }, [qKey, answerData])
   // Shuffle options only when question changes
   useEffect(() => {    
@@ -273,7 +713,7 @@ export default function LessonScreen() {
       setIsCorrect(null)
       setSelectedOptions([])
     }
-  }, [qKey, answerData])
+  }, [qKey, answerData, correct, incorrect, extra])
 
   // Animate transition between questions
   useEffect(() => {
@@ -287,10 +727,10 @@ export default function LessonScreen() {
       useNativeDriver: true,
       easing: Easing.out(Easing.exp),
     }).start()
-  }, [qKey])
+  }, [qKey, slideInAnim, slideOutAnim, transitionAnim])
 
   // Handle back button press
-  const handleBackPress = () => {
+  const handleBackPress = useCallback(() => {
     setShowBackConfirm(true)
     Animated.spring(backConfirmAnim, {
       toValue: 1,
@@ -299,13 +739,13 @@ export default function LessonScreen() {
       friction: 8,
     }).start()
     return true // Prevent default back action
-  }
+  }, [backConfirmAnim])
 
   // Handle hardware back button on Android
   useEffect(() => {
     const backHandler = BackHandler.addEventListener("hardwareBackPress", handleBackPress)
     return () => backHandler.remove()
-  }, [])
+  }, [handleBackPress])
 
   // Handle back confirmation
   const confirmBack = () => {
@@ -344,10 +784,14 @@ export default function LessonScreen() {
       
       // Handle wrong answers and heart deduction
       if (!correctChoice) {
+        setMistakeCount((count) => count + 1)
+        setLastWrongAnswer([opt])
+        setShowMistakeCoach(true)
+        rememberMistake([opt])
         // Get the current appearance count (0-based) for this question
         const currentAppearanceCount = questionAppearances[qKey] || 0
         
-        // Check the looseHeart setting from lessons.json
+        // Check the backend heart-risk setting for this question.
         if (answerData && answerData.looseHeart && Array.isArray(answerData.looseHeart)) {
           // If appearance count is within the looseHeart array bounds
           if (currentAppearanceCount < answerData.looseHeart.length) {
@@ -373,18 +817,23 @@ export default function LessonScreen() {
                 updateDisplayLives(newLivesCount); // Update display immediately
                 spendLifeSync()
               }
-      }            // Award 5 points ONLY if this question is at risk (not safe) AND the answer is correct
-            if (correctChoice && isQuestionAtRisk(answerData, questionAppearances[qKey] || 0)) {
-              addPoints(5);
-              setPointsAmount(5);
-              setJustAwardedPoints(true);
-              pointsAnim.setValue(1);
-              Animated.timing(pointsAnim, {
-                toValue: 0,
-                duration: 800,
-                useNativeDriver: true,
-              }).start(() => setJustAwardedPoints(false));
-            }
+      }
+      const questionPoints = correctChoice && isQuestionAtRisk(answerData, questionAppearances[qKey] || 0) ? 5 : 0
+      if (questionPoints > 0) {
+        setEarnedPoints((points) => points + questionPoints)
+        setPointsAmount(questionPoints);
+        setJustAwardedPoints(true);
+        pointsAnim.setValue(1);
+        Animated.timing(pointsAnim, {
+          toValue: 0,
+          duration: 800,
+          useNativeDriver: true,
+        }).start(() => setJustAwardedPoints(false));
+      }
+      if (correctChoice && currentQ >= questionOrder.length - 1) {
+        finishLesson(questionPoints)
+        return
+      }
 
       Animated.sequence([
         Animated.timing(anim, {
@@ -398,110 +847,29 @@ export default function LessonScreen() {
           friction: 3,
           useNativeDriver: true,
         }),
-      ]).start(() => {
-        if (correctChoice) {
-          // Update the appearance count only on correct answer
-          // This counts as a completed review of the question
-          const newAppearances = { ...questionAppearances }
-          newAppearances[qKey] = (newAppearances[qKey] || 0) + 1
-          setQuestionAppearances(newAppearances)
-          // We don't update displayAppearances here, we'll do it after the transition
-          // This ensures the UI doesn't update until we move to the next question
-          
-          // Smooth page transition: slide current out while next slides in
-          Animated.parallel([
-            Animated.timing(slideOutAnim, {
-              toValue: -100, // Current page slides left
-              duration: 400,
-              useNativeDriver: true,
-              easing: Easing.out(Easing.ease),
-            }),
-            Animated.timing(slideInAnim, {
-              toValue: 0, // Next page slides in from right
-              duration: 400,
-              useNativeDriver: true,
-              easing: Easing.out(Easing.ease),
-            }),
-            Animated.timing(transitionAnim, {
-              toValue: 0,
-              duration: 300,
-              useNativeDriver: true,
-              easing: Easing.in(Easing.exp),
-            }),
-          ]).start(() => {
-            // Reset slide positions for next question
-            slideOutAnim.setValue(0)
-            slideInAnim.setValue(100)
-            
-            if (currentQ < questionOrder.length - 1) {
-              // Before changing to next question, update the display appearances to match logical appearances
-              // This ensures the UI is updated at the right time - after animations and transition
-              setDisplayAppearances({...questionAppearances})
-              setCurrentQ(currentQ + 1)
-            } else {
-              // Lesson completed - award 50 points if any question was at risk, but only after navigating
-              const lessonId = Array.isArray(id) ? id[0] : id;
-              if (lessonId) {
-                markLessonCompleted(lessonId);
-                // Increment the streak when lesson is completed
-                incrementStreak();
-              }
-              let anyAtRisk = false;
-              for (const q of questionOrder) {
-                const ad = (answers as any)[q];
-                if (isQuestionAtRisk(ad, questionAppearances[q] || 0)) {
-                  anyAtRisk = true;
-                  break;
-                }
-              }
-              // Show points animation before navigating away
-              if (anyAtRisk) {
-                // Set 50 points animation
-                setPointsAmount(50);
-                setJustAwardedPoints(true);
-                pointsAnim.setValue(1);
-                
-                // Start points animation and when it's halfway done, navigate away
-                Animated.timing(pointsAnim, {
-                  toValue: 0,
-                  duration: 1500,
-                  useNativeDriver: true,
-                }).start();
-                
-                // Add the points
-                addPoints(50);
-                
-                // Wait a moment for animation to be visible before navigating
-                setTimeout(() => {
-                  router.replace("/(tabs)");
-                }, 700);
-              } else {
-                // No points earned, just navigate away
-                router.replace("/(tabs)");
-              }
-            }
-          })
-        } else {
-          // Shake animation for wrong (no state updates here)
-          Animated.sequence([
-            Animated.timing(shakeAnim, {
-              toValue: 1,
-              duration: 60,
-              useNativeDriver: true,
-            }),
-            Animated.timing(shakeAnim, {
-              toValue: -1,
-              duration: 60,
-              useNativeDriver: true,
-            }),
-            Animated.timing(shakeAnim, {
-              toValue: 0,
-              duration: 60,
-              useNativeDriver: true,
-            }),
-          ]).start()
-        }
-      })
+      ]).start()
+
+      if (correctChoice) {
+        advanceAfterCorrect(questionPoints)
+      } else {
+        Animated.sequence([
+          Animated.timing(shakeAnim, {
+            toValue: 1,
+            duration: 60,
+            useNativeDriver: true,
+          }),
+          Animated.timing(shakeAnim, {
+            toValue: -1,
+            duration: 60,
+            useNativeDriver: true,
+          }),
+          Animated.timing(shakeAnim, {
+            toValue: 0,
+            duration: 60,
+            useNativeDriver: true,
+          }),
+        ]).start()
+      }
     }
     // Handle FITB type questions
     else if (answerType === "fitb") {
@@ -539,10 +907,10 @@ export default function LessonScreen() {
           playSound(isAllCorrect ? 'correct' : 'incorrect');
 
           if (isAllCorrect) {
-            // Award 5 points ONLY if this question is at risk (not safe) AND the answer is correct
-            if (isQuestionAtRisk(answerData, questionAppearances[qKey] || 0)) {
-              addPoints(5);
-              setPointsAmount(5);
+            const questionPoints = isQuestionAtRisk(answerData, questionAppearances[qKey] || 0) ? 5 : 0
+            if (questionPoints > 0) {
+              setEarnedPoints((points) => points + questionPoints)
+              setPointsAmount(questionPoints);
               setJustAwardedPoints(true);
               pointsAnim.setValue(1);
               Animated.timing(pointsAnim, {
@@ -551,102 +919,17 @@ export default function LessonScreen() {
                 useNativeDriver: true,
               }).start(() => setJustAwardedPoints(false));
             }
-            // For correct answers, use smooth page transition
-            // with requestAnimationFrame to ensure we're in the right phase
-            setTimeout(() => {
-              Animated.parallel([
-                Animated.timing(slideOutAnim, {
-                  toValue: -100, // Current page slides left
-                  duration: 400,
-                  useNativeDriver: true,
-                  easing: Easing.out(Easing.ease),
-                }),
-                Animated.timing(slideInAnim, {
-                  toValue: 0, // Next page slides in from right
-                  duration: 400,
-                  useNativeDriver: true,
-                  easing: Easing.out(Easing.ease),
-                }),
-              ]).start(() => {
-                // Use requestAnimationFrame to ensure we're in the right React phase
-                requestAnimationFrame(() => {
-                  // Set isCorrect first
-                  setIsCorrect(true)
-
-                  // Update the appearance count for correct answer
-                  const newAppearances = { ...questionAppearances }
-                  newAppearances[qKey] = (newAppearances[qKey] || 0) + 1
-                  setQuestionAppearances(newAppearances)
-                  // We don't update displayAppearances yet - we'll do it after the transition
-
-                  // Add a slight delay, then handle transition
-                  setTimeout(() => {
-                    // Transition animation
-                    Animated.timing(transitionAnim, {
-                      toValue: 0,
-                      duration: 300,
-                      useNativeDriver: true,
-                      easing: Easing.in(Easing.exp),
-                    }).start(() => {
-                      // Reset slide positions for next question
-                      slideOutAnim.setValue(0)
-                      slideInAnim.setValue(100)
-
-                      if (currentQ < questionOrder.length - 1) {
-                        // Before changing to next question, update display appearances
-                        setDisplayAppearances({...questionAppearances})
-                        setCurrentQ(currentQ + 1)
-                      } else {
-                        // Lesson completed! Mark it as completed
-                        const lessonId = Array.isArray(id) ? id[0] : id
-                        if (lessonId) {
-                          markLessonCompleted(lessonId)
-                          // Increment the streak when lesson is completed
-                          incrementStreak()
-                        }
-
-                        // Check if any question was at risk to award 50 points
-                        let anyAtRisk = false
-                        for (const q of questionOrder) {
-                          const ad = (answers as any)[q]
-                          if (isQuestionAtRisk(ad, questionAppearances[q] || 0)) {
-                            anyAtRisk = true
-                            break
-                          }
-                        }
-
-                        // Show points animation before navigating away
-                        if (anyAtRisk) {
-                          // Set 50 points animation
-                          setPointsAmount(50)
-                          setJustAwardedPoints(true)
-                          pointsAnim.setValue(1)
-
-                          // Start points animation and navigate away after a delay
-                          Animated.timing(pointsAnim, {
-                            toValue: 0,
-                            duration: 1500,
-                            useNativeDriver: true,
-                          }).start()
-
-                          // Add the points
-                          addPoints(50)
-
-                          // Wait a moment for animation to be visible before navigating
-                          setTimeout(() => {
-                            router.replace("/(tabs)")
-                          }, 700)
-                        } else {
-                          // No points earned, just navigate away
-                          router.replace("/(tabs)")
-                        }
-                      }
-                    })
-                  }, 100)
-                })
-              })
-            }, 0)
+            if (currentQ >= questionOrder.length - 1) {
+              finishLesson(questionPoints)
+              return
+            }
+            setIsCorrect(true)
+            advanceAfterCorrect(questionPoints)
           } else {
+            setMistakeCount((count) => count + 1)
+            setLastWrongAnswer(newSelectedOptions.map(String))
+            setShowMistakeCoach(true)
+            rememberMistake(newSelectedOptions.map(String))
             // For incorrect answers, use a single animation sequence
             Animated.sequence([
               Animated.timing(shakeAnim, {
@@ -674,7 +957,7 @@ export default function LessonScreen() {
                 setTimeout(() => {
                   // Reset all options back to available options tray
                   const allOptions = [...newSelectedOptions, ...newAvailableOptions]
-                  const shuffledOptions = allOptions.sort(() => Math.random() - 0.5)
+                  const shuffledOptions = shuffled(allOptions)
 
                   // Update all states at once to avoid cascading updates
                   setAvailableOptions(shuffledOptions)
@@ -685,7 +968,7 @@ export default function LessonScreen() {
                   // Check the looseHeart setting for heart deduction
                   const currentAppearanceCount = questionAppearances[qKey] || 0
 
-                  // Check the looseHeart setting from lessons.json
+                  // Check the backend heart-risk setting for this question.
                   if (answerData && answerData.looseHeart && Array.isArray(answerData.looseHeart)) {
                     // If appearance count is within the looseHeart array bounds
                     if (currentAppearanceCount < answerData.looseHeart.length) {
@@ -761,16 +1044,13 @@ export default function LessonScreen() {
   useEffect(() => {
     setLocalLives(lives);
     updateDisplayLives(lives); // Also update display lives when global lives change
-  }, [lives])
+  }, [lives, updateDisplayLives])
 
   // Handle cleanup when question changes or component unmounts
   useEffect(() => {
     // This will be called when currentQ changes or component unmounts
-    let isActive = true
-    
     // Return a cleanup function
     return () => {
-      isActive = false
       // Clear any timeouts that might be pending to avoid state updates after unmount
     }
   }, [currentQ])
@@ -788,6 +1068,206 @@ export default function LessonScreen() {
       if (timeout) clearTimeout(timeout)
     }
   }, [isCorrect, answerType])
+
+  useEffect(() => {
+    if (isLessonComplete && !reviewPack && !isReviewLoading) {
+      askJyooReview()
+    }
+  }, [askJyooReview, isLessonComplete, isReviewLoading, reviewPack])
+
+  if (isLessonComplete && lesson) {
+    const usedHintCount = Object.keys(hintsUsed).length
+    return (
+      <ScrollView
+        style={{
+          flex: 1,
+          backgroundColor: "#fffaf0",
+        }}
+        contentContainerStyle={{
+          minHeight: "100%",
+          paddingTop: insets.top + 22,
+          paddingBottom: insets.bottom + 24,
+          paddingHorizontal: 22,
+          justifyContent: "center",
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={{ alignItems: "center", marginBottom: 26 }}>
+          <RewardLottie
+            source={trophyAnimation}
+            style={{ width: 156, height: 156, marginBottom: -8 }}
+            loop={false}
+            fallbackIcon="trophy"
+            fallbackColor={BrandColors.ink}
+            fallbackBackgroundColor={BrandColors.yellow}
+            fallbackSize={54}
+          />
+          <Text style={{ color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 17, lineHeight: 20, marginTop: 18, textAlign: "center" }}>
+            Winner round
+          </Text>
+          <Text style={{ color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 38, lineHeight: 40, textAlign: "center" }}>
+            Lesson cleared
+          </Text>
+          <Text style={{ color: "#7a6f5a", fontFamily: BrandFonts.body, fontSize: 16, textAlign: "center", marginTop: 4 }}>
+            {lesson.title}
+          </Text>
+        </View>
+
+        <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
+          {[
+            { label: "Score", value: `+${completionPoints}`, icon: "star" as const },
+            { label: "Mistakes", value: String(mistakeCount), icon: "repeat" as const },
+            { label: "Hints", value: String(usedHintCount), icon: "bulb" as const },
+          ].map((item) => (
+            <View
+              key={item.label}
+              style={{
+                flex: 1,
+                minHeight: 92,
+                borderRadius: 18,
+                backgroundColor: "#ffffff",
+                borderWidth: 1,
+                borderColor: "#f0e1b2",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 4,
+              }}
+            >
+              <Ionicons name={item.icon} size={20} color={BrandColors.coral} />
+              <Text style={{ color: BrandColors.ink, fontFamily: BrandFonts.number, fontSize: 24 }}>{item.value}</Text>
+              <Text style={{ color: "#7b7280", fontFamily: BrandFonts.nav, fontSize: 12 }}>{item.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        <View
+          style={{
+            borderRadius: 24,
+            backgroundColor: "#ffffff",
+            borderWidth: 1,
+            borderColor: "#f0e1b2",
+            padding: 18,
+            marginBottom: 18,
+            shadowColor: "#d79a1e",
+            shadowOffset: { width: 0, height: 10 },
+            shadowOpacity: 0.14,
+            shadowRadius: 18,
+            elevation: 5,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 12 }}>
+            <JyooMascot mood={mistakeCount === 0 ? "excited" : "delighted"} size={58} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: "uppercase" }}>
+                Jyoo says
+              </Text>
+              <Text style={{ color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 22, lineHeight: 24 }}>
+                {isSummaryLoading ? "Checking your round" : completionSummary?.title ?? "Good finish"}
+              </Text>
+            </View>
+          </View>
+          <Text style={{ color: BrandColors.ink, fontFamily: BrandFonts.body, fontSize: 15, lineHeight: 22, marginTop: 4 }}>
+            {isSummaryLoading ? "Jyoo is picking your next tiny practice step." : completionSummary?.message ?? "Your progress is saved."}
+          </Text>
+          {!isSummaryLoading && (
+            <Text style={{ color: "#3d8b5f", fontFamily: BrandFonts.nav, fontSize: 14, lineHeight: 20, marginTop: 10 }}>
+              Next: {completionSummary?.next_step ?? "Continue your path."}
+            </Text>
+          )}
+        </View>
+
+        <View
+          style={{
+            borderRadius: 22,
+            backgroundColor: "#f1f5f8",
+            padding: 14,
+            marginBottom: 18,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 20, lineHeight: 22 }}>
+                {isReviewLoading ? "Jyoo is making review" : reviewPack?.title ?? "Tiny review"}
+              </Text>
+              <Text style={{ color: "#667085", fontFamily: BrandFonts.body, fontSize: 13 }}>
+                Built from this lesson, not random chat.
+              </Text>
+            </View>
+            <Pressable
+              onPress={askJyooReview}
+              disabled={isReviewLoading}
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: BrandColors.ink,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: isReviewLoading ? 0.6 : 1,
+              }}
+            >
+              <Ionicons name={isReviewLoading ? "hourglass" : "refresh"} size={17} color={BrandColors.white} />
+            </Pressable>
+          </View>
+          {(reviewPack?.questions || []).slice(0, 3).map((item, index) => {
+            const answer = item.correct_answer[0] || ""
+            return (
+              <View
+                key={`${item.prompt}-${index}`}
+                style={{
+                  borderRadius: 16,
+                  backgroundColor: "#ffffff",
+                  borderWidth: 1,
+                  borderColor: "#e2e8f0",
+                  padding: 12,
+                  marginTop: index === 0 ? 0 : 8,
+                }}
+              >
+                <Text style={{ color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 14, lineHeight: 19 }}>
+                  {item.prompt}
+                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 8 }}>
+                  <Text style={{ color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 18, flex: 1 }}>
+                    {answer}
+                  </Text>
+                  <Pressable
+                    onPress={() => speakNewari(answer)}
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: spokenText === answer ? BrandColors.yellow : "#fff7dc",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Ionicons name="volume-high" size={16} color={BrandColors.ink} />
+                  </Pressable>
+                </View>
+              </View>
+            )
+          })}
+        </View>
+
+        <Pressable
+          onPress={() => router.replace("/(tabs)")}
+          style={{
+            height: 56,
+            borderRadius: 20,
+            backgroundColor: BrandColors.coral,
+            alignItems: "center",
+            justifyContent: "center",
+            flexDirection: "row",
+            gap: 8,
+          }}
+        >
+          <Text style={{ color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 18 }}>Continue</Text>
+          <Ionicons name="arrow-forward" size={19} color={BrandColors.white} />
+        </Pressable>
+      </ScrollView>
+    )
+  }
+
   if (!lesson) {
     return (
       <View
@@ -801,22 +1281,29 @@ export default function LessonScreen() {
           alignItems: "center",
         }}
       >
-        <Text style={{ color: "black", fontSize: 24, marginBottom: 30 }}>{"Lesson not found"}</Text>
+        <Text style={{ color: "black", fontSize: 24, marginBottom: 12 }}>
+          {isLoadingLesson ? "Loading lesson..." : "Lesson not found"}
+        </Text>
+        {lessonError && (
+          <Text style={{ color: "#64748b", fontSize: 15, marginBottom: 24, maxWidth: 280, textAlign: "center" }}>
+            {lessonError}
+          </Text>
+        )}
         <Pressable
           onPress={() => router.replace("/(tabs)")}
           style={{
-            backgroundColor: "#2563eb",
+            backgroundColor: BrandColors.ink,
             paddingVertical: 12,
             paddingHorizontal: 24,
-            borderRadius: 8,
-            shadowColor: "#0ea5e9",
+            borderRadius: 18,
+            shadowColor: "#17192b",
             shadowOffset: { width: 0, height: 3 },
             shadowOpacity: 0.22,
             shadowRadius: 8,
             elevation: 6,
           }}
         >
-          <Text style={{ color: "white", fontSize: 16, fontWeight: "600" }}>
+          <Text style={{ color: BrandColors.white, fontSize: 16, fontFamily: BrandFonts.display }}>
             Go back to lessons
           </Text>
         </Pressable>
@@ -833,15 +1320,12 @@ export default function LessonScreen() {
         paddingLeft: insets.left,
         paddingRight: insets.right,
         backgroundColor: "#fff",
-        opacity: transitionAnim,
+        opacity: 1,
         justifyContent: "flex-start",
         alignItems: "center",
         transform: [
             {
-              translateY: transitionAnim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [40, 0],
-              }),
+              translateY: 0,
             },
             {
               translateX: Animated.add(
@@ -870,8 +1354,8 @@ export default function LessonScreen() {
             }}
             pointerEvents="none"
           >
-            <View style={{ backgroundColor: '#2563eb', borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8, shadowColor: '#2563eb', shadowOpacity: 0.15, shadowRadius: 8 }}>
-              <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 18 }}>{pointsAmount === 5 ? '+5 pts!' : '+50 pts!'}</Text>
+            <View style={{ backgroundColor: '#58cc02', borderRadius: 999, paddingHorizontal: 18, paddingVertical: 8, shadowColor: '#46a302', shadowOpacity: 0.2, shadowRadius: 10 }}>
+              <Text style={{ color: BrandColors.white, fontFamily: BrandFonts.display, fontSize: 18 }}>{pointsAmount === 5 ? '+5 pts!' : '+50 pts!'}</Text>
             </View>
           </Animated.View>
         )}
@@ -916,9 +1400,9 @@ export default function LessonScreen() {
             >
               <Text
                 style={{
-                  color: "black",
-                  fontSize: 24,
-                  fontWeight: "bold",
+	                  color: "black",
+	                  fontSize: 24,
+	                  fontFamily: BrandFonts.display,
                   marginBottom: 16,
                   textAlign: "center",
                 }}
@@ -927,8 +1411,9 @@ export default function LessonScreen() {
               </Text>
               <Text
                 style={{
-                  color: "black",
-                  fontSize: 18,
+	                  color: "black",
+	                  fontSize: 18,
+	                  fontFamily: BrandFonts.body,
                   textAlign: "center",
                   marginBottom: 32,
                 }}
@@ -948,9 +1433,9 @@ export default function LessonScreen() {
                 >
                   <Text
                     style={{
-                      color: "white",
-                      fontSize: 18,
-                      fontWeight: "bold",
+	                      color: "white",
+	                      fontSize: 18,
+	                      fontFamily: BrandFonts.button,
                       textAlign: "center",
                     }}
                   >
@@ -969,9 +1454,9 @@ export default function LessonScreen() {
                 >
                   <Text
                     style={{
-                      color: "white",
-                      fontSize: 18,
-                      fontWeight: "bold",
+	                      color: "white",
+	                      fontSize: 18,
+	                      fontFamily: BrandFonts.button,
                       textAlign: "center",
                     }}
                   >
@@ -1009,9 +1494,9 @@ export default function LessonScreen() {
             >
               <Text
                 style={{
-                  color: "black",
-                  fontSize: 24,
-                  fontWeight: "bold",
+	                  color: "black",
+	                  fontSize: 24,
+	                  fontFamily: BrandFonts.display,
                   marginBottom: 16,
                   textAlign: "center",
                 }}
@@ -1020,8 +1505,9 @@ export default function LessonScreen() {
               </Text>
               <Text
                 style={{
-                  color: "black",
-                  fontSize: 18,
+	                  color: "black",
+	                  fontSize: 18,
+	                  fontFamily: BrandFonts.body,
                   textAlign: "center",
                   marginBottom: 32,
                 }}
@@ -1036,13 +1522,13 @@ export default function LessonScreen() {
                   router.replace("/(tabs)")
                 }}
                 style={{
-                  backgroundColor: "#2563eb",
+                  backgroundColor: BrandColors.ink,
                   borderRadius: 16,
                   paddingVertical: 12,
                   paddingHorizontal: 36,
                 }}
               >
-                <Text style={{ color: "white", fontSize: 18, fontWeight: "bold" }}>{"OK"}</Text>
+                <Text style={{ color: BrandColors.white, fontSize: 18, fontFamily: BrandFonts.display }}>{"OK"}</Text>
               </Pressable>
             </View>
           </View>
@@ -1062,9 +1548,9 @@ export default function LessonScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
                 <Text
                   style={{
-                    color: "#64748b",
-                    fontSize: 14,
-                    fontWeight: "500",
+	                    color: "#64748b",
+	                    fontSize: 14,
+	                    fontFamily: BrandFonts.nav,
                     marginRight: 6,
                   }}
                 >
@@ -1096,9 +1582,9 @@ export default function LessonScreen() {
                   return heartAtRisk ? (
                     <Text
                       style={{
-                        color: "#ef4444",
-                        fontSize: 12,
-                        fontWeight: "bold",
+	                        color: "#ef4444",
+	                        fontSize: 12,
+	                        fontFamily: BrandFonts.nav,
                         backgroundColor: "rgba(239, 68, 68, 0.1)",
                         paddingHorizontal: 6,
                         paddingVertical: 2,
@@ -1110,9 +1596,9 @@ export default function LessonScreen() {
                   ) : (
                     <Text
                       style={{
-                        color: "#22c55e",
-                        fontSize: 12,
-                        fontWeight: "bold",
+	                        color: "#22c55e",
+	                        fontSize: 12,
+	                        fontFamily: BrandFonts.nav,
                         backgroundColor: "rgba(34, 197, 94, 0.1)",
                         paddingHorizontal: 6,
                         paddingVertical: 2,
@@ -1127,15 +1613,126 @@ export default function LessonScreen() {
             )}
             <Text
               style={{
-                color: "black",
-                fontSize: 32,
-                fontWeight: "bold",
+	                color: "black",
+	                fontSize: 32,
+	                fontFamily: BrandFonts.display,
                 textAlign: "center",
                 lineHeight: 40,
               }}
             >
               {typeof qText === "string" ? qText : ""}
             </Text>
+            <View
+              style={{
+                marginTop: 16,
+                width: "100%",
+                maxWidth: 360,
+                borderRadius: 22,
+                backgroundColor: "#fff7dc",
+                borderWidth: 1,
+                borderColor: "#f4dc91",
+                padding: 12,
+                shadowColor: "#f4dc91",
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.22,
+                shadowRadius: 16,
+                elevation: 2,
+              }}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+                  <JyooMascot mood={showMistakeCoach ? "dogged" : "cute"} size={38} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 13 }}>
+                      Jyoo says
+                    </Text>
+                    <Text style={{ color: "#775f24", fontFamily: BrandFonts.body, fontSize: 12 }} numberOfLines={1}>
+                      One gentle nudge per question
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  onPress={askJyooHint}
+                  disabled={isAiLoading || isCorrect === true || !!hintsUsed[qKey]}
+                  style={{
+                    minHeight: 34,
+                    borderRadius: 17,
+                    paddingHorizontal: 13,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    backgroundColor: isAiLoading || hintsUsed[qKey] ? "#a99a68" : BrandColors.ink,
+                    opacity: isCorrect === true ? 0.5 : 1,
+                  }}
+                >
+                  <Ionicons name={isAiLoading ? "hourglass" : "bulb"} size={14} color={BrandColors.white} />
+                  <Text style={{ color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 13 }}>
+                    {isAiLoading ? "Thinking" : hintsUsed[qKey] ? "Used" : "Hint"}
+                  </Text>
+                </Pressable>
+              </View>
+              {aiCoach && (
+                <View
+                  style={{
+                    marginTop: 10,
+                    borderRadius: 16,
+                    backgroundColor: "#ffffff",
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderWidth: 1,
+                    borderColor: "#f0e3ad",
+                  }}
+                >
+                  <Text style={{ color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 16, lineHeight: 18 }}>
+                    {aiCoach.title}
+                  </Text>
+                  <Text style={{ color: BrandColors.ink, fontFamily: BrandFonts.body, fontSize: 14, lineHeight: 19, marginTop: 2 }}>
+                    {aiCoach.message}
+                  </Text>
+                </View>
+              )}
+              {!aiCoach && showMistakeCoach && (
+                <View
+                  style={{
+                    marginTop: 10,
+                    borderRadius: 16,
+                    backgroundColor: "#ffffff",
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderWidth: 1,
+                    borderColor: "#f0e3ad",
+                  }}
+                >
+                  <Text style={{ color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 16, lineHeight: 18 }}>
+                    Almost
+                  </Text>
+                  <Text style={{ color: BrandColors.ink, fontFamily: BrandFonts.body, fontSize: 14, lineHeight: 19, marginTop: 2 }}>
+                    Jyoo marked that miss. Use the nudge only if you want help.
+                  </Text>
+                  <Pressable
+                    onPress={askJyooExplanation}
+                    disabled={isExplainLoading || !lastWrongAnswer.length}
+                    style={{
+                      marginTop: 10,
+                      alignSelf: "flex-start",
+                      minHeight: 34,
+                      borderRadius: 17,
+                      paddingHorizontal: 12,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      backgroundColor: BrandColors.ink,
+                      opacity: isExplainLoading ? 0.65 : 1,
+                    }}
+                  >
+                    <Ionicons name="chatbubble-ellipses" size={14} color={BrandColors.white} />
+                    <Text style={{ color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 13 }}>
+                      {isExplainLoading ? "Jyoo thinks" : "Ask why"}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
           </View>
         </View>
 
@@ -1157,9 +1754,14 @@ export default function LessonScreen() {
                 marginBottom: 30,
                 borderRadius: 16,
                 padding: 16,
-                borderWidth: 2,
+                borderWidth: 0,
                 borderColor:
                   isCorrect === true ? "#22c55e" : isCorrect === false ? "#ef4444" : "#000000",
+                shadowColor: '#dbe2ea',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.45,
+                shadowRadius: 16,
+                elevation: 2,
                 flexDirection: "row",
                 flexWrap: "wrap",
                 gap: 12,
@@ -1179,17 +1781,18 @@ export default function LessonScreen() {
                       backgroundColor="#FFFFFF"
                       textColor="#000000"
                       borderColor="#E5E4E0"
-                      borderWidth={2}
+                      borderWidth={0}
                       shadowColor="#E5E4E0"
-                      shadowOpacity={1}
-                      shadowOffset={{ width: 0, height: 12 }}
-                      shadowRadius={3}
+                      shadowOpacity={0.45}
+                      shadowOffset={{ width: 0, height: 5 }}
+                      shadowRadius={10}
                       elevation={2}
                       borderRadius={12}
                       paddingVertical={12}
-                      paddingHorizontal={18}
-                      fontSize={20}
-                      fontWeight="600"
+	                      paddingHorizontal={18}
+	                      fontSize={20}
+	                      fontWeight="600"
+	                      fontFamily={BrandFonts.nav}
                       disabled={isCorrect !== null}
                     />
                   </Animated.View>
@@ -1219,7 +1822,7 @@ export default function LessonScreen() {
                         alignItems: "center",
                       }}
                     >
-                      <Text style={{ color: "rgba(255,255,255,0.3)", fontSize: 20 }}>
+	                      <Text style={{ color: "rgba(255,255,255,0.3)", fontSize: 20, fontFamily: BrandFonts.number }}>
                         {i + 1}
                       </Text>
                     </View>
@@ -1246,52 +1849,73 @@ export default function LessonScreen() {
               // Render MCQ options using CustomButton with free flow layout
               <>
                 {options.length > 0 ? (
-                  options.map((opt, i) => (
-                    <Animated.View
-                      key={`mcq-${i}-${opt}`}
-                      style={{
-                        transform: [{ scale: selected === opt ? anim : 1 }],
-                      }}
-                    >
-                      <CustomButton
-                        text={typeof opt === "string" ? opt : ""}
-                        onPress={() => selected == null && handleSelect(opt)}
-                        backgroundColor={
-                          selected === opt
-                            ? isCorrect == null
-                              ? "#E5E4E0" // Selected but not evaluated
-                              : isCorrect
-                                ? "#22c55e" // Correct - green
-                                : "#ef4444" // Incorrect - red
-                            : "#FFFFFF" // Default white
-                        }
-                        textColor={
-                          selected === opt && isCorrect !== null
-                            ? "#FFFFFF" // White text on colored background
-                            : "#000000" // Black text on white background
-                        }
-                        borderColor="#E5E4E0"
-                        borderWidth={2}
-                        shadowColor="#E5E4E0"
-                        shadowOpacity={0.3}
-                        shadowOffset={{ width: 0, height: 2 }}
-                        shadowRadius={4}
-                        elevation={3}
-                        borderRadius={16}
-                        paddingVertical={20}
-                        paddingHorizontal={28}
-                        fontSize={20}
-                        fontWeight="600"
-                        disabled={selected !== null && selected !== opt}
-                      />
-                    </Animated.View>
-                  ))
+                  options.map((opt, i) => {
+                    const playable = getPlayableLessonPhrase(opt, answerData?.pronunciations?.[opt])
+                    return (
+                      <Animated.View
+                        key={`mcq-${i}-${opt}`}
+                        style={{
+                          alignItems: "center",
+                          gap: 8,
+                          transform: [{ scale: selected === opt ? anim : 1 }],
+                        }}
+                      >
+                        {!!playable && (
+                          <Pressable
+                            onPress={() => speakNewari(opt, answerData?.pronunciations?.[opt])}
+                            style={{
+                              width: 34,
+                              height: 34,
+                              borderRadius: 17,
+                              backgroundColor: spokenText === opt ? BrandColors.yellow : "#f1f5f8",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <Ionicons name={spokenText === opt ? "volume-high" : "volume-medium"} size={17} color={BrandColors.ink} />
+                          </Pressable>
+                        )}
+                        <CustomButton
+                          text={typeof opt === "string" ? opt : ""}
+                          onPress={() => selected == null && handleSelect(opt)}
+                          backgroundColor={
+                            selected === opt
+                              ? isCorrect == null
+                                ? "#E5E4E0" // Selected but not evaluated
+                                : isCorrect
+                                  ? "#22c55e" // Correct - green
+                                  : "#ef4444" // Incorrect - red
+                              : "#FFFFFF" // Default white
+                          }
+                          textColor={
+                            selected === opt && isCorrect !== null
+                              ? "#FFFFFF" // White text on colored background
+                              : "#000000" // Black text on white background
+                          }
+                          borderColor="#E5E4E0"
+                          borderWidth={0}
+                          shadowColor="#E5E4E0"
+                          shadowOpacity={0.45}
+                          shadowOffset={{ width: 0, height: 5 }}
+                          shadowRadius={10}
+                          elevation={3}
+                          borderRadius={16}
+                          paddingVertical={20}
+                          paddingHorizontal={28}
+	                          fontSize={20}
+	                          fontWeight="600"
+	                          fontFamily={BrandFonts.nav}
+                          disabled={selected !== null && selected !== opt}
+                        />
+                      </Animated.View>
+                    )
+                  })
                 ) : (
                   <Text
                     style={{
                       color: "#64748b",
-                      fontSize: 16,
-                      fontStyle: "italic",
+	                      fontSize: 16,
+	                      fontFamily: BrandFonts.body,
                     }}
                   >
                     Loading options...
@@ -1300,32 +1924,51 @@ export default function LessonScreen() {
               </>
             ) : (
               // Render FITB options tray using CustomButton
-              availableOptions.map((opt, i) => (
-                <Animated.View
-                  key={`available-${i}-${opt}`}
-                  style={{ marginVertical: 6, transform: [{ scale: anim }] }}
-                >
-                  <CustomButton
-                    text={opt}
-                    onPress={() => handleSelect(opt)}
-                    backgroundColor="#FFFFFF"
-                    textColor="#000000"
-                    borderColor="#E5E4E0"
-                    borderWidth={2}
-                    shadowColor="#E5E4E0"
-                    shadowOpacity={0.3}
-                    shadowOffset={{ width: 0, height: 2 }}
-                    shadowRadius={3}
-                    elevation={2}
-                    borderRadius={12}
-                    paddingVertical={12}
-                    paddingHorizontal={18}
-                    fontSize={20}
-                    fontWeight="500"
-                    disabled={isCorrect !== null}
-                  />
-                </Animated.View>
-              ))
+              availableOptions.map((opt, i) => {
+                const playable = getPlayableLessonPhrase(opt, answerData?.pronunciations?.[opt])
+                return (
+                  <Animated.View
+                    key={`available-${i}-${opt}`}
+                    style={{ marginVertical: 6, alignItems: "center", gap: 8, transform: [{ scale: anim }] }}
+                  >
+                    {!!playable && (
+                      <Pressable
+                        onPress={() => speakNewari(opt, answerData?.pronunciations?.[opt])}
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 16,
+                          backgroundColor: spokenText === opt ? BrandColors.yellow : "#f1f5f8",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Ionicons name={spokenText === opt ? "volume-high" : "volume-medium"} size={16} color={BrandColors.ink} />
+                      </Pressable>
+                    )}
+                    <CustomButton
+                      text={opt}
+                      onPress={() => handleSelect(opt)}
+                      backgroundColor="#FFFFFF"
+                      textColor="#000000"
+                      borderColor="#E5E4E0"
+                      borderWidth={0}
+                      shadowColor="#E5E4E0"
+                      shadowOpacity={0.45}
+                      shadowOffset={{ width: 0, height: 5 }}
+                      shadowRadius={10}
+                      elevation={2}
+                      borderRadius={12}
+                      paddingVertical={12}
+                      paddingHorizontal={18}
+	                    fontSize={20}
+	                    fontWeight="500"
+	                    fontFamily={BrandFonts.nav}
+                      disabled={isCorrect !== null}
+                    />
+                  </Animated.View>
+                )
+              })
             )}
           </View>
         </View>

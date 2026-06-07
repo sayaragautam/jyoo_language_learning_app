@@ -1,21 +1,25 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
+import { api } from "../lib/api";
 
 const STORAGE_KEY = "completed_lessons";
 
 export function useCompletedLessons() {
   const [completedLessons, setCompletedLessons] = useState<string[]>([]);
 
-  // Load completed lessons from storage
   const loadCompletedLessons = useCallback(async () => {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
         const data = JSON.parse(stored);
-        setCompletedLessons(data);
+        if (Array.isArray(data)) setCompletedLessons(data.map(String));
       }
+      const state = await api.progressState();
+      const remoteLessons = state.completed_lessons.map(String);
+      setCompletedLessons(remoteLessons);
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(remoteLessons));
     } catch (error) {
-      console.error("Failed to load completed lessons:", error);
+      if (__DEV__) console.warn("Using cached completed lessons:", error);
     }
   }, []);
 
@@ -28,7 +32,7 @@ export function useCompletedLessons() {
         await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedLessons));
       }
     } catch (error) {
-      console.error("Failed to mark lesson as completed:", error);
+      if (__DEV__) console.warn("Failed to cache completed lesson:", error);
     }
   }, [completedLessons]);
 
