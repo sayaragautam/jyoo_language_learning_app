@@ -1,6 +1,6 @@
 {
   "0": {
-    "question" : {
+    "question": {
       "1": "What does Dyoo mean?"
     },
     "answer": {
@@ -14,79 +14,85 @@
     }
   },
   "1": {
-  "question": {
-    "1" : "How do you say \"Sorry\" in Newari?",
-    "2" : "How do you say \"Welcome\" in Newari?",
-    "3" : "Say \"Sorry, Welcome\" in Newari",
-    "4" : "How do you say \"Stop\" in Newari?"
-  },
-  "answer": {
-    "1": {
-      "types": "mcq",
-      "repeat": 2,
-      "looseHeart": [false, true],
-      "correct": "chya ma",
-      "incorrect": ["binti", "subhay", "ase"]
+    "question": {
+      "1": "How do you say \"Sorry\" in Newari?",
+      "2": "How do you say \"Thank you\" in Newari?",
+      "3": "Say \"Sorry, Thank you\" in Newari.",
+      "4": "How do you say \"Stop\" in Newari?"
     },
-    "2": {
-      "types": "mcq",
-      "repeat": 2,
-      "looseHeart": [false, true],
-      "correct": "lasakusa",
-      "incorrect": ["ase", "chya ma", "binti"]
-    },
-    "3": {
-      "types": "mcq",
-      "repeat": 1,
-      "looseHeart": [true],
-      "correct": "chya ma, lasakusa",
-      "incorrect": ["ase, chya ma", "binti, lasakusa", "mim"]
-    },
-    "4": {
-      "types": "mcq",
-      "repeat": 1,
-      "looseHeart": [false],
-      "correct": "ase",
-      "incorrect": ["subhay", "binti"]
+    "answer": {
+      "1": { "types": "mcq", "repeat": 2, "looseHeart": [false, true], "correct": "chya ma", "incorrect": ["binti", "subhay", "ase"] },
+      "2": { "types": "mcq", "repeat": 2, "looseHeart": [false, true], "correct": "lasakusa", "incorrect": ["ase", "chya ma", "binti"] },
+      "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "chya ma, lasakusa", "incorrect": ["ase, chya ma", "binti, lasakusa", "mim"] },
+      "4": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "ase", "incorrect": ["subhay", "binti"] }
     }
-  }
-},
-"2": {
-  "question": {
-    "1" : "What does \"Fire\" mean in Newari?",
-    "2" : "Write \"Stop Fire!\" in Newari.",
-    "3" : "What does \"Please\" mean in Newari?",
-    "4" : "Write \"Please Stop\" in Newari."
   },
-  "answer": {
-    "1": {
-      "types": "mcq",
-      "repeat": 1,
-      "looseHeart": [false],
-      "correct": "mim",
-      "incorrect": ["ase", "lasakusa", "binti"]
+  "2": {
+    "question": {
+      "1": "What does \"Fire\" mean in Newari?",
+      "2": "Write \"Stop Fire!\" in Newari.",
+      "3": "What does \"Please\" mean in Newari?",
+      "4": "Write \"Please Stop\" in Newari."
     },
-    "2": {
-      "types": "fitb",
-      "repeat": 1,
-      "looseHeart": [false],
-      "correct": ["ase", "mim!"],
-      "extra": ["lasakusa", "chya ma"]
-      },
-    "3": {
-      "types": "mcq",
-      "repeat": 1,
-      "looseHeart": [false],
-      "correct": "binti",
-      "incorrect" : ["lasakusa", "chya ma", "mim"]
-    },
-    "4": {
-      "types": "fitb",
-      "repeat": 1,
-      "looseHeart": [false],
-      "correct": ["binti", "ase"],
-      "extra": ["lasakusa", "mim", "chya ma"]
+    "answer": {
+      "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "mim", "incorrect": ["ase", "lasakusa", "binti"] },
+      "2": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["ase", "mim!"], "extra": ["lasakusa", "chya ma"] },
+      "3": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "binti", "incorrect": ["lasakusa", "chya ma", "mim"] },
+      "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["binti", "ase"], "extra": ["lasakusa", "mim", "chya ma"] }
     }
-  }
-}
+  },
+  "3": {
+    "question": { "1": "How do you say \"Good morning\"?", "2": "What does \"subhay\" mean?", "3": "Choose the greeting for morning.", "4": "Build \"Good morning, welcome.\"" },
+    "answer": {
+      "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "subhay", "incorrect": ["mim", "ase", "binti"] },
+      "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Good morning", "incorrect": ["Stop", "Please", "Fire"] },
+      "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "subhay", "incorrect": ["chya ma", "ase", "mim"] },
+      "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["subhay", "lasakusa"], "extra": ["mim", "ase"] }
+    }
+  },
+  "4": {
+    "question": { "1": "How do you say \"Yes\"?", "2": "How do you say \"No\"?", "3": "What does \"kha\" mean?", "4": "Build \"No, thank you.\"" },
+    "answer": {
+      "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "kha", "incorrect": ["makhu", "subhay", "binti"] },
+      "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "makhu", "incorrect": ["kha", "dyoo", "mim"] },
+      "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "Yes", "incorrect": ["No", "Please", "Welcome"] },
+      "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["makhu", "subhay"], "extra": ["kha", "ase"] }
+    }
+  },
+  "5": {
+    "question": { "1": "How do you say \"Thank you\"?", "2": "What does \"lasakusa\" mean here?", "3": "Choose the polite response.", "4": "Build \"Thank you, please.\"" },
+    "answer": {
+      "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "lasakusa", "incorrect": ["mim", "ase", "makhu"] },
+      "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Thank you", "incorrect": ["Fire", "Stop", "No"] },
+      "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "lasakusa", "incorrect": ["ase", "mim", "dyoo"] },
+      "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["lasakusa", "binti"], "extra": ["makhu", "mim"] }
+    }
+  },
+  "6": {
+    "question": { "1": "How do you say \"See you\"?", "2": "What does \"yana\" mean?", "3": "Choose a farewell.", "4": "Build \"See you, welcome.\"" },
+    "answer": {
+      "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "yana", "incorrect": ["kha", "mim", "ase"] },
+      "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "See you", "incorrect": ["No", "Fire", "Please"] },
+      "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "yana", "incorrect": ["binti", "subhay", "dyoo"] },
+      "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["yana", "lasakusa"], "extra": ["mim", "makhu"] }
+    }
+  },
+  "7": { "question": { "1": "What does \"maa\" mean?", "2": "What does \"baa\" mean?", "3": "Choose \"mother\".", "4": "Build \"mother and father.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Mother", "incorrect": ["Father", "Tea", "Home"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Father", "incorrect": ["Mother", "Stop", "Rice"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "maa", "incorrect": ["baa", "ja", "chaa"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["maa", "baa"], "extra": ["mim", "ase"] } } },
+  "8": { "question": { "1": "What does \"thulo\" mean?", "2": "What does \"chhota\" mean?", "3": "Choose \"big\".", "4": "Build \"big home.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Big", "incorrect": ["Small", "Tea", "Here"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Small", "incorrect": ["Big", "Left", "Right"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "thulo", "incorrect": ["chhota", "jaa", "yaa"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["thulo", "chhen"], "extra": ["mim", "binti"] } } },
+  "9": { "question": { "1": "How do you say \"Come\"?", "2": "How do you say \"Here\"?", "3": "Choose \"Come here\".", "4": "Build \"Please come here.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "wa", "incorrect": ["ya", "ase", "mim"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "thwo", "incorrect": ["kha", "makhu", "subhay"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "wa thwo", "incorrect": ["ase mim", "subhay wa", "kha thwo"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["binti", "wa", "thwo"], "extra": ["mim", "makhu"] } } },
+  "10": { "question": { "1": "What does \"ja\" mean?", "2": "What does \"chaa\" mean?", "3": "Choose \"tea\".", "4": "Build \"Eat rice.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Rice", "incorrect": ["Tea", "Water", "Fire"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Tea", "incorrect": ["Rice", "Home", "Mother"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "chaa", "incorrect": ["ja", "maa", "dyoo"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["ja", "na"], "extra": ["chaa", "ase"] } } },
+  "11": { "question": { "1": "How do you say \"Where\"?", "2": "What does \"gana\" mean?", "3": "Choose \"Where is home?\"", "4": "Build \"Where is tea?\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "gana", "incorrect": ["wa", "na", "mim"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Where", "incorrect": ["Here", "Stop", "No"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "chhen gana?", "incorrect": ["ja gana?", "mim ase?", "kha chhen?"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["chaa", "gana"], "extra": ["maa", "ase"] } } },
+  "12": { "question": { "1": "How do you say \"I\"?", "2": "How do you say \"learn\"?", "3": "Choose \"I learn\".", "4": "Build \"I learn Nepalbhasa.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "ji", "incorrect": ["wa", "baa", "mim"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "sikay", "incorrect": ["na", "ase", "kha"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "ji sikay", "incorrect": ["ji mim", "wa sikay", "makhu ji"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["ji", "Nepalbhasa", "sikay"], "extra": ["mim", "ase"] } } },
+  "13": { "question": { "1": "How do you ask \"How much?\"", "2": "What does \"guli\" mean?", "3": "Choose the price question.", "4": "Build \"How much is tea?\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "guli?", "incorrect": ["gana?", "ase?", "kha?"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "How much", "incorrect": ["Where", "Stop", "Please"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "guli?", "incorrect": ["subhay", "mim", "yana"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["chaa", "guli"], "extra": ["maa", "ase"] } } },
+  "14": { "question": { "1": "How do you say \"Give\"?", "2": "Choose \"Give tea\".", "3": "What does \"biu\" mean?", "4": "Build \"Please give tea.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "biu", "incorrect": ["na", "wa", "ase"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "chaa biu", "incorrect": ["ja na", "mim ase", "maa biu"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "Give", "incorrect": ["Eat", "Come", "Stop"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["binti", "chaa", "biu"], "extra": ["makhu", "mim"] } } },
+  "15": { "question": { "1": "How do you say \"This\"?", "2": "How do you say \"One\"?", "3": "Choose \"this one\".", "4": "Build \"Give this one.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "thwo", "incorrect": ["wa", "gana", "kha"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "chha", "incorrect": ["dui", "ja", "mim"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "thwo chha", "incorrect": ["chha mim", "wa thwo", "ase chha"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["thwo", "chha", "biu"], "extra": ["gana", "mim"] } } },
+  "16": { "question": { "1": "How do you say \"Expensive\"?", "2": "What does \"maha\" mean?", "3": "Choose \"too expensive\".", "4": "Build \"This is expensive.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "maha", "incorrect": ["sasto", "kha", "mim"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Expensive", "incorrect": ["Cheap", "Good", "Small"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "dherai maha", "incorrect": ["dherai sasto", "thwo chha", "ja na"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["thwo", "maha"], "extra": ["chaa", "ase"] } } },
+  "17": { "question": { "1": "How do you say \"delicious\"?", "2": "What does \"mitho\" mean?", "3": "Choose \"tea is delicious\".", "4": "Build \"Rice is delicious.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "mitho", "incorrect": ["maha", "ase", "mim"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Delicious", "incorrect": ["Expensive", "Where", "No"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "chaa mitho", "incorrect": ["chaa maha", "ja gana", "mim ase"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["ja", "mitho"], "extra": ["maha", "makhu"] } } },
+  "18": { "question": { "1": "How do you say \"pack\"?", "2": "Choose \"pack this\".", "3": "What does \"lapte\" mean?", "4": "Build \"Please pack tea.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "lapte", "incorrect": ["biu", "na", "wa"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "thwo lapte", "incorrect": ["chaa na", "mim ase", "guli lapte"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "Pack", "incorrect": ["Give", "Eat", "Come"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["binti", "chaa", "lapte"], "extra": ["maa", "ase"] } } },
+  "19": { "question": { "1": "How do you say \"left\"?", "2": "How do you say \"right\"?", "3": "Choose \"go left\".", "4": "Build \"go right.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "dabu", "incorrect": ["jwa", "mim", "kha"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "jwa", "incorrect": ["dabu", "ase", "gana"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "dabu ya", "incorrect": ["jwa ya", "dabu na", "mim ase"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["jwa", "ya"], "extra": ["dabu", "chaa"] } } },
+  "20": { "question": { "1": "How do you say \"temple\"?", "2": "What does \"dega\" mean?", "3": "Choose \"Where is the temple?\"", "4": "Build \"temple nearby.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "dega", "incorrect": ["chhen", "ja", "mim"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Temple", "incorrect": ["Home", "Tea", "Fire"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "dega gana?", "incorrect": ["chaa gana?", "dega na", "mim ase"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["dega", "neta"], "extra": ["ja", "makhu"] } } },
+  "21": { "question": { "1": "How do you say \"listen\"?", "2": "What does \"nya\" mean?", "3": "Choose \"listen carefully\".", "4": "Build \"Please listen.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "nya", "incorrect": ["ya", "na", "ase"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "Listen", "incorrect": ["Go", "Eat", "Stop"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "ramro nya", "incorrect": ["ramro na", "mim nya", "kha nya"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["binti", "nya"], "extra": ["ja", "mim"] } } },
+  "22": { "question": { "1": "How do you say \"remember\"?", "2": "Choose \"I remember\".", "3": "What does \"samjhay\" mean?", "4": "Build \"I remember home.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "samjhay", "incorrect": ["sikay", "na", "ase"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "ji samjhay", "incorrect": ["ji na", "wa samjhay", "mim ase"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "Remember", "incorrect": ["Learn", "Eat", "Give"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["ji", "chhen", "samjhay"], "extra": ["chaa", "ase"] } } },
+  "23": { "question": { "1": "How do you say \"again\"?", "2": "Choose \"say again\".", "3": "What does \"puna\" mean?", "4": "Build \"Please say again.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "puna", "incorrect": ["gana", "maha", "mim"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "puna dha", "incorrect": ["puna na", "mim dha", "kha puna"] }, "3": { "types": "mcq", "repeat": 1, "looseHeart": [true], "correct": "Again", "incorrect": ["Where", "Expensive", "No"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["binti", "puna", "dha"], "extra": ["ja", "mim"] } } },
+  "24": { "question": { "1": "Choose \"I learn Nepalbhasa\".", "2": "Choose \"temple nearby\".", "3": "Build \"Thank you, see you.\"", "4": "Build \"Please come here.\"" }, "answer": { "1": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "ji Nepalbhasa sikay", "incorrect": ["ji mim ase", "chaa guli", "dega neta"] }, "2": { "types": "mcq", "repeat": 1, "looseHeart": [false], "correct": "dega neta", "incorrect": ["ja mitho", "maa baa", "ase mim"] }, "3": { "types": "fitb", "repeat": 1, "looseHeart": [true], "correct": ["subhay", "yana"], "extra": ["mim", "makhu"] }, "4": { "types": "fitb", "repeat": 1, "looseHeart": [false], "correct": ["binti", "wa", "thwo"], "extra": ["chaa", "maha"] } } }
 }
