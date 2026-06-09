@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { api } from '../lib/api';
 
 interface StreakContextType {
   streak: number;
@@ -20,25 +21,31 @@ export const StreakProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
   // Load streak and last completed from storage
   useEffect(() => {
+    let isMounted = true;
     (async () => {
       try {
         const streakValue = await AsyncStorage.getItem(STREAK_KEY);
         const lastCompletedValue = await AsyncStorage.getItem(LAST_COMPLETED_KEY);
-        if (streakValue !== null) setStreakState(Number(streakValue));
-        if (lastCompletedValue !== null) setLastCompleted(Number(lastCompletedValue));
-      } catch {}
-    })();
-  }, []);
-
-  // Check if streak should be reset on mount
-  useEffect(() => {
-    if (lastCompleted !== null) {
-      const now = Date.now();
-      if (now - lastCompleted > 24 * 60 * 60 * 1000) {
-        setStreak(1); // Reset to 1 (not 0) if more than 24 hours have passed
+        if (streakValue !== null && isMounted) setStreakState(Number(streakValue));
+        if (lastCompletedValue !== null && isMounted) setLastCompleted(Number(lastCompletedValue));
+        const state = await api.progressState();
+        if (isMounted) {
+          setStreakState(state.streak);
+          if (state.last_completed_at) {
+            const lastCompletedMs = new Date(state.last_completed_at).getTime();
+            setLastCompleted(lastCompletedMs);
+            await AsyncStorage.setItem(LAST_COMPLETED_KEY, String(lastCompletedMs));
+          }
+          await AsyncStorage.setItem(STREAK_KEY, String(state.streak));
+        }
+      } catch (error) {
+        if (__DEV__) console.warn('Using cached streak:', error);
       }
-    }
-  }, [lastCompleted]);
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const setStreak = (value: number) => {
     setStreakState(value);

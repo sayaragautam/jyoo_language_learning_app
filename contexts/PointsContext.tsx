@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { api } from '../lib/api';
 
 interface PointsContextType {
   points: number;
@@ -15,12 +16,23 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [points, setPointsState] = useState(0);
 
   useEffect(() => {
+    let isMounted = true;
     (async () => {
       try {
         const value = await AsyncStorage.getItem(POINTS_KEY);
-        if (value !== null) setPointsState(Number(value));
-      } catch {}
+        if (value !== null && isMounted) setPointsState(Number(value));
+        const state = await api.progressState();
+        if (isMounted) {
+          setPointsState(state.points);
+          await AsyncStorage.setItem(POINTS_KEY, String(state.points));
+        }
+      } catch (error) {
+        if (__DEV__) console.warn('Using cached points:', error);
+      }
     })();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const setPoints = (amount: number) => {
