@@ -1,0 +1,251 @@
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
+import { BackButton } from '../components/BackButton';
+import { JyooMascot } from '../components/JyooMascot';
+import { useToast } from '../components/ToastProvider';
+import { BrandColors, BrandFonts } from '../constants/Brand';
+import { api, FriendRequestItem, PublicJyooUser } from '../lib/api';
+
+type SearchResult =
+  | { exists: false; phone_number: string; invite_message: string }
+  | {
+      exists: true;
+      user: PublicJyooUser;
+      is_friend: boolean;
+      pending_request_id: number | null;
+      pending_direction: 'incoming' | 'outgoing' | null;
+    };
+
+export default function FriendsScreen() {
+  const router = useRouter();
+  const toast = useToast();
+  const [phone, setPhone] = useState('');
+  const [friends, setFriends] = useState<PublicJyooUser[]>([]);
+  const [incoming, setIncoming] = useState<FriendRequestItem[]>([]);
+  const [outgoing, setOutgoing] = useState<FriendRequestItem[]>([]);
+  const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const loadFriends = async () => {
+    const data = await api.friends();
+    setFriends(data.friends);
+    setIncoming(data.incoming_requests);
+    setOutgoing(data.outgoing_requests);
+  };
+
+  useEffect(() => {
+    loadFriends().catch(() => {});
+  }, []);
+
+  const search = async () => {
+    if (phone.trim().length < 8) {
+      toast.show('Enter a real phone number first.', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      const result = await api.searchFriend(phone);
+      setSearchResult(result);
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : 'Could not search Jyoo.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const inviteBySms = async (targetPhone: string, message: string) => {
+    const url = `sms:${targetPhone}?body=${encodeURIComponent(message)}`;
+    const supported = await Linking.canOpenURL(url);
+    if (!supported) {
+      toast.show('This device cannot open the message app right now.', 'error');
+      return;
+    }
+    await Linking.openURL(url);
+  };
+
+  const sendRequest = async (receiverId: number) => {
+    setLoading(true);
+    try {
+      await api.sendFriendRequest(receiverId);
+      await loadFriends();
+      const result = await api.searchFriend(phone);
+      setSearchResult(result);
+      toast.show('Friend request sent.', 'success');
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : 'Could not send request.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const respond = async (requestId: number, action: 'accept' | 'reject') => {
+    setLoading(true);
+    try {
+      await api.respondFriendRequest(requestId, action);
+      await loadFriends();
+      setSearchResult(null);
+      toast.show(action === 'accept' ? 'Friend request accepted.' : 'Friend request rejected.', 'success');
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : 'Try again.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <BackButton />
+      <View style={styles.hero}>
+        <View style={styles.copy}>
+          <Text style={styles.kicker}>friends</Text>
+          <Text style={styles.title}>Add friends.</Text>
+          <Text style={styles.text}>Search by phone. If they are not on Jyoo yet, invite them by SMS.</Text>
+        </View>
+        <JyooMascot mood="cute" size={108} />
+      </View>
+
+      <View style={styles.searchRow}>
+        <TextInput
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="98XXXXXXXX"
+          placeholderTextColor="#8b8e9d"
+          keyboardType="phone-pad"
+          style={styles.input}
+        />
+        <Pressable onPress={search} style={styles.searchButton} disabled={loading}>
+          <Text style={styles.searchButtonText}>{loading ? '...' : 'Search'}</Text>
+        </Pressable>
+      </View>
+
+      {searchResult && (
+        <View style={styles.result}>
+          {searchResult.exists ? (
+            <>
+              <Text style={styles.resultName}>{searchResult.user.display_name}</Text>
+              <Text style={styles.resultMeta}>{searchResult.user.phone_number}</Text>
+              {searchResult.is_friend ? (
+                <Text style={styles.statusText}>Already in your courtyard circle.</Text>
+              ) : searchResult.pending_direction === 'outgoing' ? (
+                <Text style={styles.statusText}>Request sent. Waiting for reply.</Text>
+              ) : searchResult.pending_direction === 'incoming' && searchResult.pending_request_id ? (
+                <View style={styles.inlineActions}>
+                  <Pressable onPress={() => respond(searchResult.pending_request_id!, 'accept')} style={styles.accept}>
+                    <Text style={styles.acceptText}>Accept</Text>
+                  </Pressable>
+                  <Pressable onPress={() => respond(searchResult.pending_request_id!, 'reject')} style={styles.reject}>
+                    <Text style={styles.rejectText}>Reject</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable onPress={() => sendRequest(searchResult.user.id)} style={styles.primary}>
+                  <Text style={styles.primaryText}>Send friend request</Text>
+                </Pressable>
+              )}
+            </>
+          ) : (
+            <>
+              <Text style={styles.resultName}>Not on Jyoo yet</Text>
+              <Text style={styles.resultMeta}>{searchResult.phone_number}</Text>
+              <Pressable onPress={() => inviteBySms(searchResult.phone_number, searchResult.invite_message)} style={styles.primary}>
+                <Text style={styles.primaryText}>Open SMS invite</Text>
+              </Pressable>
+            </>
+          )}
+        </View>
+      )}
+
+      {incoming.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Requests</Text>
+          {incoming.map((request) => (
+            <View key={request.id} style={styles.friend}>
+              <Avatar name={request.user.display_name} />
+              <View style={styles.friendCopy}>
+                <Text style={styles.friendName}>{request.user.display_name}</Text>
+                <Text style={styles.friendStatus}>wants to learn with you</Text>
+              </View>
+              <Pressable onPress={() => respond(request.id, 'accept')} style={styles.smallAccept}>
+                <Text style={styles.smallAcceptText}>Accept</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      )}
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Your friends</Text>
+        {friends.length === 0 ? (
+          <Text style={styles.empty}>No friends yet. Search by phone to start a practice circle.</Text>
+        ) : (
+          friends.map((friend) => (
+            <Pressable key={friend.id} style={styles.friend} onPress={() => router.push({ pathname: '/friend/[id]', params: { id: String(friend.id) } })}>
+              <Avatar name={friend.display_name} />
+              <View style={styles.friendCopy}>
+                <Text style={styles.friendName}>{friend.display_name}</Text>
+                <Text style={styles.friendStatus}>{friend.points} points</Text>
+              </View>
+              <Text style={styles.streak}>{friend.streak}d</Text>
+            </Pressable>
+          ))
+        )}
+      </View>
+
+      {outgoing.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Sent</Text>
+          {outgoing.map((request) => (
+            <Text key={request.id} style={styles.empty}>Waiting on {request.user.display_name}</Text>
+          ))}
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+function Avatar({ name }: { name: string }) {
+  return (
+    <View style={styles.avatar}>
+      <Text style={styles.avatarText}>{name.slice(0, 1).toUpperCase()}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: BrandColors.white },
+  content: { padding: 24, paddingBottom: 38 },
+  hero: { minHeight: 210, flexDirection: 'row', alignItems: 'center' },
+  copy: { flex: 1 },
+  kicker: { color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 15, textTransform: 'uppercase' },
+  title: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 38, lineHeight: 39 },
+  text: { color: '#666a7b', fontFamily: BrandFonts.body, fontSize: 15, lineHeight: 21, marginTop: 8 },
+  searchRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  input: { flex: 1, height: 52, borderRadius: 18, backgroundColor: '#edf3f6', paddingHorizontal: 16, color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 16 },
+  searchButton: { borderRadius: 18, backgroundColor: BrandColors.ink, paddingHorizontal: 16, height: 52, justifyContent: 'center' },
+  searchButtonText: { color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 16 },
+  result: { marginTop: 20, paddingVertical: 14 },
+  resultName: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 25 },
+  resultMeta: { color: '#777b8e', fontFamily: BrandFonts.body, fontSize: 14, marginTop: -2 },
+  statusText: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 15, marginTop: 10 },
+  primary: { alignSelf: 'flex-start', marginTop: 14, borderRadius: 18, backgroundColor: BrandColors.yellow, paddingHorizontal: 18, paddingVertical: 11 },
+  primaryText: { color: BrandColors.ink, fontFamily: BrandFonts.button, fontSize: 16 },
+  inlineActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  accept: { borderRadius: 18, backgroundColor: '#58cc02', paddingHorizontal: 18, paddingVertical: 11 },
+  acceptText: { color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 16 },
+  reject: { borderRadius: 18, backgroundColor: '#edf1f4', paddingHorizontal: 18, paddingVertical: 11 },
+  rejectText: { color: BrandColors.ink, fontFamily: BrandFonts.button, fontSize: 16 },
+  section: { marginTop: 28 },
+  sectionTitle: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 25, marginBottom: 10 },
+  friend: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: BrandColors.yellow },
+  avatarText: { color: BrandColors.ink, fontFamily: BrandFonts.number, fontSize: 20 },
+  friendCopy: { flex: 1 },
+  friendName: { color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 17 },
+  friendStatus: { color: '#777b8e', fontFamily: BrandFonts.body, fontSize: 13 },
+  streak: { color: BrandColors.coral, fontFamily: BrandFonts.number, fontSize: 18 },
+  smallAccept: { borderRadius: 15, backgroundColor: '#58cc02', paddingHorizontal: 12, paddingVertical: 8 },
+  smallAcceptText: { color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 14 },
+  empty: { color: '#777b8e', fontFamily: BrandFonts.body, fontSize: 15, lineHeight: 21 },
+});
