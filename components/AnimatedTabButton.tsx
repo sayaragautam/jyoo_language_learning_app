@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BrandColors, BrandFonts } from '../constants/Brand';
 
 interface AnimatedTabButtonProps {
   label: string;
@@ -65,8 +66,7 @@ export function AnimatedTabButton({ label, isFocused, onPress }: AnimatedTabButt
           style={[
             styles.tabText,
             { 
-              color: isFocused ? '#1f2937' : '#6b7280', // Dark gray for active, lighter gray for inactive
-              fontWeight: isFocused ? 'bold' : 'normal',
+              color: isFocused ? BrandColors.ink : '#73768a',
             }
           ]}
         >
@@ -94,15 +94,16 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   tabText: {
-    fontSize: 14,
+    fontSize: 12,
+    fontFamily: BrandFonts.nav,
     textAlign: 'center',
   },
   activeIndicator: {
     position: 'absolute',
     bottom: 6,
-    width: 20,
+    width: 22,
     height: 3,
-    borderRadius: 1.5,
-    backgroundColor: '#374151', // Dark gray indicator for white theme
+    borderRadius: 8,
+    backgroundColor: '#58cc02',
   },
 });

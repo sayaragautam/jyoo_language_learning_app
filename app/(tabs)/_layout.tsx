@@ -1,4 +1,4 @@
-import { Tabs, usePathname } from 'expo-router';
+import { Tabs } from 'expo-router';
 import React from 'react';
 
 import { Colors } from '@/constants/Colors';
@@ -7,7 +7,6 @@ import { CustomTabBar } from '../../components/CustomTabBar';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
-  const pathname = usePathname();
   
   return (
     <>
@@ -21,13 +20,19 @@ export default function TabLayout() {
         <Tabs.Screen
           name="index"
           options={{
-            title: 'Home',
+            title: 'Learn',
           }}
         />
         <Tabs.Screen
           name="games"
           options={{
-            title: 'Games',
+            title: 'Practice',
+          }}
+        />
+        <Tabs.Screen
+          name="leaderboard"
+          options={{
+            title: 'League',
           }}
         />
         <Tabs.Screen

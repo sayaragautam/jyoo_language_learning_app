@@ -1,6 +1,7 @@
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BrandColors } from '../constants/Brand';
 import { AnimatedTabButton } from './AnimatedTabButton';
 
 export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
@@ -46,21 +47,21 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#ffffff', // White background to match theme
+    backgroundColor: BrandColors.white,
     borderTopWidth: 0,
     width: '100%',
   },
   tabBar: {
     flexDirection: 'row',
     height: 60,
-    backgroundColor: '#ffffff', // White background
+    backgroundColor: BrandColors.white,
     width: '100%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 10,
+    shadowColor: '#d7dee8',
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 4,
     borderTopWidth: 1,
-    borderTopColor: '#e5e7eb', // Light gray border for subtle separation
+    borderTopColor: '#eef1f5',
   },
 });
