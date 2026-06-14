@@ -1,348 +1,193 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import { useRouter } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { JyooMascot } from '../../components/JyooMascot';
+import { useToast } from '../../components/ToastProvider';
+import { BrandColors, BrandFonts } from '../../constants/Brand';
+import { useAuth } from '../../contexts/AuthContext';
 import { usePoints } from '../../contexts/PointsContext';
 import { useStreak } from '../../contexts/StreakContext';
 import { useCompletedLessons } from '../../hooks/useCompletedLessons';
 import { useLives } from '../../hooks/useLives';
-import { useOnboarding } from '../../hooks/useOnboarding';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { giveMaxLives, lives } = useLives();
-  const { resetOnboarding } = useOnboarding();
-  const { points } = usePoints();
-  const { completedLessons } = useCompletedLessons();
-  const { streak } = useStreak();
   const router = useRouter();
-  // Refresh the app
-  const refreshApp = async () => {
-    Alert.alert(
-      'Refresh App',
-      'This will reset the app to its initial state and take you back to onboarding.',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Refresh',
-          style: 'default',
-          onPress: async () => {
-            try {
-              // Clear all AsyncStorage
-              await AsyncStorage.clear();
-              
-              // Reset onboarding state
-              await resetOnboarding();
-              
-              // Reset lives to maximum
-              giveMaxLives();
-              
-              // Navigate to root which will show onboarding due to reset state
-              router.replace('/');
-              
-              Alert.alert(
-                'App Refreshed',
-                'The app has been reset to its initial state.',
-                [{ text: 'OK' }]
-              );
-            } catch (error) {
-              console.error('Failed to refresh app:', error);
-              Alert.alert(
-                'Error',
-                'Failed to refresh the app. Please try again.',
-                [{ text: 'OK' }]
-              );
-            }
-          },
-        },
-      ]
-    );
-  };
+  const toast = useToast();
+  const { signOut, user } = useAuth();
+  const { points } = usePoints();
+  const { streak } = useStreak();
+  const { lives } = useLives();
+  const { completedLessons } = useCompletedLessons();
+  const realLessonCount = completedLessons.filter((lessonId) => lessonId !== '0').length;
 
-  // Reset all storage values to default
-  const resetStorage = async () => {
-    Alert.alert(
-      'Reset App Storage',
-      'Are you sure you want to reset all app data? This will clear all progress and settings.',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Reset',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              // Clear all AsyncStorage
-              await AsyncStorage.clear();
-              
-              // Restore maximum lives
-              giveMaxLives();
-              
-              Alert.alert(
-                'Storage Reset',
-                'All app data has been reset successfully!',
-                [{ text: 'OK' }]
-              );
-            } catch (error) {
-              console.error('Failed to reset storage:', error);
-              Alert.alert(
-                'Error',
-                'Failed to reset storage. Please try again.',
-                [{ text: 'OK' }]
-              );
-            }
-          },
-        },
-      ]
-    );
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      toast.show('Logged out. Jyoo saved your seat.', 'success');
+      router.replace('/login');
+    } catch {
+      toast.show('Logged out locally.', 'info');
+      router.replace('/login');
+    }
   };
 
   return (
-    <View style={[styles.container, {
-      paddingTop: insets.top,
-      paddingBottom: insets.bottom,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-    }]}
-    >
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        {/* Profile Header */}
-        <View style={styles.profileHeader}>
-          {/* Dummy Avatar */}
-          <View style={styles.avatarCircle}>
-            <Text style={{ fontSize: 48 }}>👤</Text>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          <View style={styles.avatar}>
+            <JyooMascot mood={user?.avatar_mood || 'delighted'} size={118} />
           </View>
-          <Text style={styles.profileName}>Avignya Gautam</Text>
-          <Text style={styles.profileEmail}>gautamavignya@email.com</Text>
+          <Text style={styles.name}>{user?.display_name || 'Jyoo learner'}</Text>
+          <Text style={styles.phone}>{user?.phone_number || 'Phone learner'}</Text>
         </View>
 
-        {/* Stats Section */}
-        <View style={styles.statsSection}>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{points}</Text>
-            <Text style={styles.statLabel}>Points</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{lives}</Text>
-            <Text style={styles.statLabel}>Lives</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{completedLessons ? completedLessons.length - 1 : 0}</Text>
-            <Text style={styles.statLabel}>Lessons
-              Completed</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{streak} 🔥</Text>
-            <Text style={styles.statLabel}>Streak</Text>
-          </View>
+        <View style={styles.stats}>
+          {[
+            ['Points', points],
+            ['Hearts', lives],
+            ['Lessons', realLessonCount],
+            ['Streak', streak],
+          ].map(([label, value]) => (
+            <View key={label} style={styles.stat}>
+              <Text style={styles.statValue}>{value}</Text>
+              <Text style={styles.statLabel}>{label}</Text>
+            </View>
+          ))}
         </View>
 
-        {/* More Profile Tabs/Sections (move to top) */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Account</Text>
-          <Pressable style={styles.menuItem}>
-            <Text style={styles.menuText}>Edit Profile</Text>
+        <View style={styles.actions}>
+          <Pressable style={[styles.action, styles.featureAction]} onPress={() => router.push('/chat')}>
+            <Text style={styles.actionTitle}>Talk with Jyoo</Text>
+            <Text style={styles.actionCopy}>Practice phrases, ask for drills, and hear words aloud.</Text>
           </Pressable>
-          <Pressable style={styles.menuItem}>
-            <Text style={styles.menuText}>Change Password</Text>
+          <Pressable style={[styles.action, styles.featureAction]} onPress={() => router.push('/progress-report')}>
+            <Text style={styles.actionTitle}>Progress card</Text>
+            <Text style={styles.actionCopy}>See your level, focus, and today’s tiny plan.</Text>
           </Pressable>
-          <Pressable style={styles.menuItem}>
-            <Text style={styles.menuText}>Language Settings</Text>
+          <Pressable style={styles.action} onPress={() => router.push('/leaderboard')}>
+            <Text style={styles.actionTitle}>Leaderboard</Text>
+            <Text style={styles.actionCopy}>See who owns the courtyard this week.</Text>
+          </Pressable>
+          <Pressable style={styles.action} onPress={() => router.push('/friends')}>
+            <Text style={styles.actionTitle}>Friends</Text>
+            <Text style={styles.actionCopy}>Practice with your small Jyoo circle.</Text>
           </Pressable>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Preferences</Text>
-          <Pressable style={styles.menuItem}>
-            <Text style={styles.menuText}>Notifications</Text>
-          </Pressable>
-          <Pressable style={styles.menuItem}>
-            <Text style={styles.menuText}>Theme</Text>
-          </Pressable>
-          <Pressable style={styles.menuItem}>
-            <Text style={styles.menuText}>Privacy</Text>
-          </Pressable>
-        </View>
+        <Pressable style={styles.logout} onPress={handleSignOut}>
+          <Text style={styles.logoutText}>Log out</Text>
+        </Pressable>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Support</Text>
-          <Pressable style={styles.menuItem}>
-            <Text style={styles.menuText}>Help Center</Text>
-          </Pressable>
-          <Pressable style={styles.menuItem}>
-            <Text style={styles.menuText}>Contact Us</Text>
-          </Pressable>
-          <Pressable style={styles.menuItem}>
-            <Text style={styles.menuText}>About</Text>
-          </Pressable>
-          <Pressable style={styles.menuItem}>
-            <Text style={styles.menuText}>Log Out</Text>
-          </Pressable>
-        </View>
-
-        {/* App Controls Section (move to bottom) */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>App Controls</Text>
-          <Pressable
-            style={styles.refreshButton}
-            onPress={refreshApp}
-          >
-            <Text style={styles.buttonText}>Refresh App</Text>
-          </Pressable>
-          <Text style={styles.hint}>
-            This will reset the app to its initial state and take you back to onboarding.
-          </Text>
-          <View style={styles.divider}></View>
-          <Text style={styles.sectionTitle}>App Storage</Text>
-          <Pressable
-            style={styles.resetButton}
-            onPress={resetStorage}
-          >
-            <Text style={styles.buttonText}>Reset All Storage</Text>
-          </Pressable>
-          <Text style={styles.hint}>
-            This will clear all app data including completed lessons, lives, and any other stored information.
-          </Text>
-        </View>
-
-        {/* Credits at the very end of scroll */}
-        <View style={styles.creditsContainer}>
-          <Text style={styles.creditsText}>
-            Made by Aashish Gahire and Avignya Gautam
-          </Text>
-        </View>
+        <Text style={styles.credit}>Made by team dalbhatpower</Text>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    backgroundColor: '#fff',
-    padding: 20,
+    backgroundColor: BrandColors.white,
   },
-  profileHeader: {
-    alignItems: 'center',
-    marginBottom: 30,
+  content: {
+    paddingHorizontal: 24,
+    paddingBottom: 42,
   },
-  avatarCircle: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: '#e0e7ef',
+  hero: {
     alignItems: 'center',
+    paddingTop: 8,
+    paddingBottom: 22,
+  },
+  avatar: {
+    height: 150,
     justifyContent: 'center',
-    marginBottom: 12,
-  },
-  profileName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: 'black',
     marginBottom: 4,
   },
-  profileEmail: {
+  name: {
+    color: BrandColors.ink,
+    fontFamily: BrandFonts.display,
+    fontSize: 34,
+    lineHeight: 36,
+    textAlign: 'center',
+  },
+  phone: {
+    color: '#777b8e',
+    fontFamily: BrandFonts.body,
     fontSize: 15,
-    color: '#64748b',
-    marginBottom: 10,
+    marginTop: 2,
   },
-  statsSection: {
+  stats: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginBottom: 28,
-    backgroundColor: '#f1f5f9',
-    borderRadius: 16,
+    justifyContent: 'space-between',
     paddingVertical: 18,
-    paddingHorizontal: 8,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#e9edf2',
   },
-  statBox: {
+  stat: {
     alignItems: 'center',
     flex: 1,
   },
   statValue: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#2563eb',
-    marginBottom: 2,
+    color: BrandColors.ink,
+    fontFamily: BrandFonts.display,
+    fontSize: 26,
   },
   statLabel: {
+    color: '#777b8e',
+    fontFamily: BrandFonts.body,
     fontSize: 13,
-    color: '#64748b',
-    textAlign: 'center',
+    marginTop: -3,
   },
-  section: {
-    backgroundColor: '#f8fafc',
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
+  actions: {
+    marginTop: 28,
+    gap: 18,
+  },
+  action: {
+    paddingVertical: 12,
+  },
+  featureAction: {
+    borderRadius: 22,
+    backgroundColor: '#fff7df',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#eedb98',
+    paddingHorizontal: 18,
+    paddingVertical: 16,
   },
-  menuItem: {
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
+  actionTitle: {
+    color: BrandColors.ink,
+    fontFamily: BrandFonts.display,
+    fontSize: 26,
   },
-  menuText: {
+  actionCopy: {
+    color: '#65697b',
+    fontFamily: BrandFonts.body,
     fontSize: 16,
-    color: '#1e293b',
+    lineHeight: 21,
+    marginTop: -2,
   },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: 'black',
-    marginBottom: 16,
+  logout: {
+    alignSelf: 'center',
+    marginTop: 34,
+    borderRadius: 18,
+    backgroundColor: BrandColors.ink,
+    paddingHorizontal: 26,
+    paddingVertical: 12,
   },
-  refreshButton: {
-    backgroundColor: '#2563eb',
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginVertical: 10,
+  logoutText: {
+    color: BrandColors.white,
+    fontFamily: BrandFonts.display,
+    fontSize: 17,
   },
-  resetButton: {
-    backgroundColor: '#ef4444',
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginVertical: 10,
-  },
-  buttonText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  hint: {
+  credit: {
+    color: BrandColors.ink,
+    fontFamily: BrandFonts.display,
     fontSize: 14,
-    color: '#64748b',
-    marginTop: 10,
-    marginBottom: 15,
-    fontStyle: 'italic',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#cbd5e1',
-    marginVertical: 20,
-  },
-  creditsContainer: {
-    position: 'absolute',
-    bottom: 20,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  creditsText: {
-    fontSize: 12,
-    color: '#94a3b8',
+    opacity: 0.5,
     textAlign: 'center',
-    fontStyle: 'italic',
+    marginTop: 28,
   },
 });
