@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { JyooMascot, JyooMood } from '../../components/JyooMascot';
@@ -10,6 +10,13 @@ import { useCompletedLessons } from '../../hooks/useCompletedLessons';
 import { api, BackendLesson } from '../../lib/api';
 import fireAnimation from '../../assets/media/Fire.lottie';
 
+const nodeImages = {
+  final: require('../../assets/nodes/final.png'),
+  learn: require('../../assets/nodes/learn.png'),
+  locked: require('../../assets/nodes/locked.png'),
+  start: require('../../assets/nodes/start.png'),
+};
+
 type Lesson = {
   id: string;
   title: string;
@@ -18,6 +25,9 @@ type Lesson = {
 };
 
 type LessonSection = { title: string; subtitle: string; color: string; lessons: Lesson[] };
+type PathItem =
+  | { type: 'lesson'; lesson: Lesson; lessonIndex: number }
+  | { type: 'mascot'; id: string; mood: JyooMood; afterLesson: Lesson; side: 'left' | 'right' };
 
 function groupLessons(lessons: BackendLesson[]): LessonSection[] {
   const sectionMap = new Map<string, LessonSection>();
@@ -184,12 +194,37 @@ export default function HomeScreen() {
   }, [welcomeAnim]);
 
   const allLessons = useMemo(() => sections.flatMap((section) => section.lessons), [sections]);
-  const completedCount = allLessons.filter((lesson) => isLessonCompleted(lesson.id)).length;
-  const nextLesson = allLessons.find((lesson) => !isLessonCompleted(lesson.id)) ?? allLessons[0];
+
+  const isLessonUnlocked = useCallback((lessonId: string) => {
+    const lessonIndex = allLessons.findIndex((lesson) => lesson.id === lessonId);
+    if (lessonIndex === 0) return true;
+    if (lessonIndex < 0) return false;
+    return isLessonCompleted(allLessons[lessonIndex - 1].id);
+  }, [allLessons, isLessonCompleted]);
 
   const startLesson = (lessonId: string) => {
+    if (!isLessonUnlocked(lessonId)) return;
     router.push({ pathname: '/(lessons)/lesson', params: { id: lessonId } });
   };
+
+  const sectionPathItems = useCallback((section: LessonSection, sectionIndex: number): PathItem[] => {
+    return section.lessons.flatMap((lesson, lessonIndex) => {
+      const items: PathItem[] = [{ type: 'lesson', lesson, lessonIndex }];
+      const isLastSectionLesson = lessonIndex === section.lessons.length - 1;
+      const lessonSideIndex = lessonIndex % 5;
+      const lessonSide = lessonSideIndex === 1 ? 'right' : lessonSideIndex === 3 ? 'left' : 'center';
+      if (!isLastSectionLesson && lessonSide !== 'center') {
+        items.push({
+          type: 'mascot',
+          id: `${section.title}-${lesson.id}-jyoo`,
+          mood: lesson.mood,
+          afterLesson: lesson,
+          side: lessonSide === 'left' ? 'right' : 'left',
+        });
+      }
+      return items;
+    });
+  }, []);
 
   return (
     <View style={styles.root}>
@@ -205,61 +240,58 @@ export default function HomeScreen() {
         </Animated.View>
       )}
 
-      <Animated.View style={[styles.header, { opacity: entryAnim }]}>
-        <View style={styles.headerText}>
-          <Text style={styles.kicker}>learn</Text>
-          <Text style={styles.title}>Today’s next step</Text>
-          <Text style={styles.subtitle}>{completedCount}/{allLessons.length} lessons complete</Text>
-        </View>
-        <Pressable style={[styles.continueButton, !nextLesson && styles.continueDisabled]} disabled={!nextLesson} onPress={() => nextLesson && startLesson(nextLesson.id)}>
-          <Text style={styles.continueText}>Continue</Text>
-          <Ionicons name="arrow-forward" size={17} color={BrandColors.white} />
-        </Pressable>
-      </Animated.View>
-
-      <View style={styles.nextStrip}>
-        <JyooMascot mood={nextLesson?.mood ?? 'dogged'} size={54} />
-        <View style={styles.nextCopy}>
-          <Text style={styles.nextLabel}>{isLoadingLessons ? 'Loading' : lessonError ? 'Backend' : 'Next lesson'}</Text>
-          <Text style={styles.nextTitle}>{isLoadingLessons ? 'Finding Jyoo’s path...' : lessonError ? 'Lessons unavailable' : nextLesson?.title ?? 'No lessons yet'}</Text>
-          {lessonError && <Text style={styles.errorCopy}>{lessonError}</Text>}
-        </View>
-      </View>
+      {isLoadingLessons && <Text style={styles.statusText}>Loading lessons...</Text>}
+      {lessonError && <Text style={styles.errorCopy}>{lessonError}</Text>}
 
       {sections.map((section, sectionIndex) => {
         const completeInSection = section.lessons.filter((lesson) => isLessonCompleted(lesson.id)).length;
         return (
           <View key={section.title} style={styles.section}>
-            <View style={styles.sectionHeader}>
+            <Animated.View style={[styles.sectionHeader, { backgroundColor: section.color, opacity: entryAnim }]}>
               <View>
                 <Text style={styles.sectionNumber}>Section {sectionIndex + 1}</Text>
                 <Text style={styles.sectionTitle}>{section.title}</Text>
-                <Text style={styles.sectionSubtitle}>{section.subtitle}</Text>
               </View>
               <Text style={styles.sectionProgress}>{completeInSection}/{section.lessons.length}</Text>
-            </View>
-            <View style={styles.lessonGrid}>
-              {section.lessons.map((lesson) => {
+            </Animated.View>
+            <View style={styles.pathMap}>
+              {sectionPathItems(section, sectionIndex).map((item, itemIndex) => {
+                const side = itemIndex % 5;
+                const alignStyle = side === 0 ? styles.nodeCenter : side === 1 ? styles.nodeRight : side === 2 ? styles.nodeCenter : side === 3 ? styles.nodeLeft : styles.nodeCenter;
+
+                if (item.type === 'mascot') {
+                  const visible = isLessonCompleted(item.afterLesson.id);
+                  if (!visible) return null;
+                  return (
+                    <View key={item.id} style={[styles.pathNodeGroup, item.side === 'left' ? styles.nodeLeft : styles.nodeRight, styles.mascotNodeGroup]}>
+                      <JyooMascot mood={item.mood} size={72} />
+                    </View>
+                  );
+                }
+
+                const lesson = item.lesson;
                 const completed = isLessonCompleted(lesson.id);
-                const current = lesson.id === nextLesson.id;
+                const locked = !isLessonUnlocked(lesson.id);
+                const isFirstLesson = allLessons[0]?.id === lesson.id;
+                const isFinalLesson = allLessons[allLessons.length - 1]?.id === lesson.id;
+                const nodeImage = locked ? nodeImages.locked : isFinalLesson ? nodeImages.final : isFirstLesson ? nodeImages.start : nodeImages.learn;
+                const nodeStyle = isFirstLesson ? styles.startNodeImage : isFinalLesson ? styles.finalNodeImage : styles.nodeImage;
                 return (
-                  <Pressable
-                    key={lesson.id}
-                    onPress={() => startLesson(lesson.id)}
-                    style={[styles.lessonTile, current && styles.lessonCurrent]}
-                  >
-                    <View style={[styles.lessonIcon, { backgroundColor: current ? section.color : completed ? '#58cc02' : '#edf1f4' }]}>
-                      {completed ? (
-                        <Ionicons name="checkmark" size={22} color={BrandColors.white} />
-                      ) : (
-                        <Text style={[styles.lessonIndex, current && styles.lessonIndexCurrent]}>{lesson.id}</Text>
+                  <View key={lesson.id} style={[styles.pathNodeGroup, alignStyle]}>
+                    <Pressable
+                      disabled={locked}
+                      onPress={() => startLesson(lesson.id)}
+                      style={({ pressed }) => [styles.pathNodeWrap, pressed && !locked && styles.pathNodePressed, locked && styles.pathNodeDisabled]}
+                    >
+                      <Image source={nodeImage} style={nodeStyle} resizeMode="contain" />
+                      {completed && !isFinalLesson && !isFirstLesson && (
+                        <View style={styles.completedBadge}>
+                          <Ionicons name="checkmark" size={17} color={BrandColors.white} />
+                        </View>
                       )}
-                    </View>
-                    <View style={styles.lessonText}>
-                      <Text style={styles.lessonTitle} numberOfLines={1}>{lesson.title}</Text>
-                      <Text style={styles.lessonSubtitle} numberOfLines={2}>{lesson.subtitle}</Text>
-                    </View>
-                  </Pressable>
+                    </Pressable>
+                    <Text style={[styles.lessonTitle, locked && styles.lessonTitleLocked]} numberOfLines={1}>{lesson.title}</Text>
+                  </View>
                 );
               })}
             </View>
@@ -295,40 +327,64 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: BrandColors.white },
   screen: { flex: 1, backgroundColor: BrandColors.white },
-  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 34 },
+  content: { paddingHorizontal: 24, paddingTop: 18, paddingBottom: 48 },
   toast: { position: 'absolute', top: 12, left: 20, right: 20, zIndex: 10, alignItems: 'center' },
   toastText: { overflow: 'hidden', borderRadius: 999, backgroundColor: '#58cc02', color: BrandColors.white, fontFamily: BrandFonts.nav, fontSize: 14, paddingHorizontal: 14, paddingVertical: 8 },
   darkToast: { top: 52 },
   darkToastText: { overflow: 'hidden', borderRadius: 999, backgroundColor: BrandColors.ink, color: BrandColors.white, fontFamily: BrandFonts.nav, fontSize: 14, paddingHorizontal: 14, paddingVertical: 8 },
-  header: { minHeight: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  headerText: { flex: 1 },
-  kicker: { color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.8 },
-  title: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 30, lineHeight: 31 },
-  subtitle: { color: '#777b8e', fontFamily: BrandFonts.body, fontSize: 13, marginTop: 1 },
-  continueButton: { height: 42, borderRadius: 21, backgroundColor: BrandColors.ink, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15 },
-  continueDisabled: { opacity: 0.45 },
-  continueText: { color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 15 },
-  nextStrip: { minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 24, backgroundColor: '#f1f5f8', paddingHorizontal: 14, marginBottom: 18 },
-  nextCopy: { flex: 1 },
-  nextLabel: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
-  nextTitle: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 22, lineHeight: 23 },
-  errorCopy: { color: BrandColors.coral, fontFamily: BrandFonts.body, fontSize: 12, marginTop: 2 },
-  section: { marginTop: 22 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },
-  sectionNumber: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
-  sectionTitle: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 27, lineHeight: 28 },
-  sectionSubtitle: { color: '#6b6f80', fontFamily: BrandFonts.body, fontSize: 13, maxWidth: 250 },
-  sectionProgress: { color: '#8a8e9d', fontFamily: BrandFonts.number, fontSize: 18 },
-  lessonGrid: { gap: 9 },
-  lessonTile: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, paddingHorizontal: 10, paddingVertical: 8 },
-  lessonCurrent: { backgroundColor: '#fff7dc' },
-  lessonIcon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  lessonIndex: { color: '#8a8e9d', fontFamily: BrandFonts.number, fontSize: 17 },
-  lessonIndexCurrent: { color: BrandColors.white },
-  lessonText: { flex: 1 },
-  lessonTitle: { color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 16 },
-  lessonSubtitle: { color: '#747889', fontFamily: BrandFonts.body, fontSize: 13, lineHeight: 18 },
-  streakOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 50, backgroundColor: '#030303' },
+  statusText: { color: '#8a8e9d', fontFamily: BrandFonts.nav, fontSize: 13, marginBottom: 14, textAlign: 'center' },
+  errorCopy: { color: BrandColors.coral, fontFamily: BrandFonts.body, fontSize: 13, marginBottom: 14, textAlign: 'center' },
+  section: { marginTop: 10 },
+  sectionHeader: {
+    minHeight: 74,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 18,
+    marginBottom: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  sectionNumber: { color: 'rgba(255,255,255,0.88)', fontFamily: BrandFonts.nav, fontSize: 11, textTransform: 'uppercase' },
+  sectionTitle: { color: BrandColors.white, fontFamily: BrandFonts.display, fontSize: 22, lineHeight: 23 },
+  sectionProgress: {
+    overflow: 'hidden',
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.24)',
+    color: BrandColors.white,
+    fontFamily: BrandFonts.number,
+    fontSize: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  pathMap: { minHeight: 150, paddingTop: 8 },
+  pathNodeGroup: { width: 132, alignItems: 'center', marginBottom: 18 },
+  mascotNodeGroup: { minHeight: 92, justifyContent: 'center', marginBottom: 6 },
+  pathNodeWrap: { minHeight: 90, alignItems: 'center', justifyContent: 'flex-end' },
+  pathNodePressed: { transform: [{ translateY: 3 }] },
+  pathNodeDisabled: { opacity: 0.98 },
+  nodeImage: { width: 82, height: 82 },
+  finalNodeImage: { width: 84, height: 84 },
+  startNodeImage: { width: 98, height: 118 },
+  nodeLeft: { alignSelf: 'flex-start', marginLeft: 14 },
+  nodeCenter: { alignSelf: 'center' },
+  nodeRight: { alignSelf: 'flex-end', marginRight: 14 },
+  completedBadge: {
+    position: 'absolute',
+    right: 18,
+    top: 16,
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderColor: BrandColors.white,
+    borderRadius: 13,
+    borderWidth: 2,
+    backgroundColor: '#58cc02',
+  },
+  lessonTitle: { maxWidth: 132, color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 14, lineHeight: 17, marginTop: 5, textAlign: 'center' },
+  lessonTitleLocked: { color: '#9ba2af' },
+  streakOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 50, backgroundColor: 'rgba(3, 3, 3, 0.66)' },
   streakOverlayPressable: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
   streakOverlayContent: { alignItems: 'center', justifyContent: 'center' },
   streakOverlayAnimation: { width: 240, height: 240, marginBottom: -8 },
