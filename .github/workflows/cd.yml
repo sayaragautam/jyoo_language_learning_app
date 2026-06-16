@@ -3,7 +3,7 @@ name: Build backend image
 on:
   push:
     branches:
-      - prod
+      - main
     paths:
       - backend/**
 
