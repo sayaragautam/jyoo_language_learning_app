@@ -237,7 +237,7 @@ export default function LessonScreen() {
   const backConfirmAnim = useRef(new Animated.Value(0)).current
   const { markLessonCompleted } = useCompletedLessons() // Track completed lessons
   const { setPoints } = usePoints();
-  const { setStreak } = useStreak(); // Server is source of truth for streak.
+  const { streak: currentStreak, setStreak } = useStreak(); // Server is source of truth for streak.
   const pointsAnim = useRef(new Animated.Value(0)).current;
 
   const completeLessonEverywhere = useCallback((lessonId: string, completionPoints = 50) => {
@@ -247,14 +247,14 @@ export default function LessonScreen() {
       .then(({ points, streak }) => {
         setPoints(points)
         setStreak(streak)
-        if (streak > 0) {
+        if (streak > currentStreak) {
           ;(globalThis as any).showStreakMet = streak
         }
       })
       .catch(() => {
         // Local progress remains the source of truth while offline.
       })
-  }, [markLessonCompleted, setPoints, setStreak])
+  }, [currentStreak, markLessonCompleted, setPoints, setStreak])
 
   const finishLesson = useCallback((finalQuestionPoints = 0) => {
     const totalPoints = 50 + earnedPoints + finalQuestionPoints

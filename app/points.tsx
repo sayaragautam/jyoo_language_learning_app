@@ -1,9 +1,10 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '../components/BackButton';
-import { JyooMascot } from '../components/JyooMascot';
+import { RewardLottie } from '../components/RewardLottie';
 import { BrandColors, BrandFonts } from '../constants/Brand';
 import { usePoints } from '../contexts/PointsContext';
+import coinsAnimation from '../assets/media/Coins.lottie';
 
 export default function PointsScreen() {
   const { points } = usePoints();
@@ -19,7 +20,14 @@ export default function PointsScreen() {
           <Text style={styles.title}>{points}</Text>
           <Text style={styles.copy}>Earn points by finishing lessons, saving lives, and playing matching games.</Text>
         </View>
-        <JyooMascot mood="joy" size={116} />
+        <RewardLottie
+          source={coinsAnimation}
+          style={styles.coinsAnimation}
+          fallbackIcon="server"
+          fallbackColor="#9A5A00"
+          fallbackBackgroundColor="#fff2bd"
+          fallbackSize={62}
+        />
       </View>
 
       <View style={styles.reward}>
@@ -50,6 +58,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BrandColors.white },
   content: { padding: 24, paddingBottom: 40 },
   hero: { minHeight: 230, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  coinsAnimation: { width: 150, height: 150 },
   kicker: { color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 16, textTransform: 'uppercase' },
   title: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 82, lineHeight: 84 },
   copy: { maxWidth: 210, color: '#62667b', fontFamily: BrandFonts.body, fontSize: 16, lineHeight: 21 },

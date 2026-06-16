@@ -49,7 +49,7 @@ export default function LivesScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BrandColors.white, padding: 24 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 70 },
-  heartAnimation: { width: 190, height: 190, marginBottom: -8 },
+  heartAnimation: { width: 380, height: 380, marginBottom: -42 },
   title: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 48, marginTop: 8 },
   copy: { maxWidth: 310, color: '#636779', fontFamily: BrandFonts.body, fontSize: 17, lineHeight: 23, textAlign: 'center' },
   timer: { color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 36, marginTop: 24 },

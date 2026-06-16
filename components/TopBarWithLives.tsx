@@ -1,5 +1,5 @@
 import React from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,11 @@ import { BrandColors, BrandFonts } from '../constants/Brand';
 import { useDisplayLives } from '../contexts/LivesContext';
 import { usePoints } from '../contexts/PointsContext';
 import { useStreak } from '../contexts/StreakContext';
+
+const topBarIcons = {
+  heart: require('../assets/icons/heartmain.png'),
+  sound: require('../assets/icons/soundicon.png'),
+};
 
 export default function TopBarWithLives() {
   const insets = useSafeAreaInsets();
@@ -36,6 +41,9 @@ export default function TopBarWithLives() {
       </Pressable>
 
       <View style={styles.stats}>
+        <Pressable style={[styles.iconButton, styles.soundButton]} onPress={() => router.push('/chat')}>
+          <Image source={topBarIcons.sound} style={styles.soundIcon} resizeMode="contain" />
+        </Pressable>
         <Pressable style={styles.pill} onPress={() => router.push('/points')}>
           <Ionicons name="star" size={16} color={BrandColors.coral} />
           <Text style={styles.value}>{points}</Text>
@@ -46,7 +54,7 @@ export default function TopBarWithLives() {
         </Pressable>
         <Pressable onPress={() => router.push('/lives')} style={[styles.pill, styles.lives]}>
           <Animated.View style={{ transform: [{ scale: pulse }] }}>
-            <Ionicons name="heart" size={16} color={BrandColors.coral} />
+            <Image source={topBarIcons.heart} style={styles.heartIcon} resizeMode="contain" />
           </Animated.View>
           <Text style={styles.value}>{displayLives}/5</Text>
         </Pressable>
@@ -86,7 +94,17 @@ const styles = StyleSheet.create({
   stats: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
+  },
+  iconButton: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  soundButton: {
+    borderRadius: 12,
+    backgroundColor: '#e8f7ff',
   },
   pill: {
     minHeight: 34,
@@ -105,6 +123,14 @@ const styles = StyleSheet.create({
   },
   lives: {
     backgroundColor: '#fff3f3',
+  },
+  soundIcon: {
+    width: 32,
+    height: 32,
+  },
+  heartIcon: {
+    width: 19,
+    height: 17,
   },
   value: {
     color: BrandColors.ink,
