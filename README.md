@@ -1,50 +1,54 @@
-# Welcome to your Expo app 👋
+# Jyoo
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Jyoo is a playful language-learning MVP by team dalbhatpower. The app is built with Expo, and the new `backend/` folder contains a lean Django REST API with PostgreSQL-ready settings, OTP auth, lessons, progress, streaks, lives, and points.
 
-## Get started
+## App
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Install and run the mobile app:
 
 ```bash
-npm run reset-project
+npm install
+npm run start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Set the API URL for Expo when needed:
 
-## Learn more
+```bash
+EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api npm run start
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+## Backend
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Create a virtualenv, install dependencies, and configure env:
 
-## Join the community
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
 
-Join our community of developers creating universal apps.
+Update `.env` with your PostgreSQL `DATABASE_URL` and `TINGTING_API_TOKEN`.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Run migrations and start Django:
+
+```bash
+python manage.py migrate
+python manage.py bootstrap_jyoo --with-content
+python manage.py runserver
+```
+
+`bootstrap_jyoo` seeds the Django Groups/RBAC setup, the active MVP heart/streak/points logic, the active Gemini Flash-Lite + TTS provider profile, and starter lessons/games when the database is empty. You can also run it from the repo root with `npm run bootstrap:backend`.
+
+For local development, `TINGTING_SEND_REAL_SMS=False` uses mock OTP delivery. Set `EXPOSE_DEV_OTP=True` only when you intentionally want the send-OTP endpoint to return the OTP during local testing.
+
+## API
+
+- `POST /api/auth/send-otp/`
+- `POST /api/auth/verify-otp/`
+- `GET /api/auth/me/`
+- `POST /api/auth/complete-onboarding/`
+- `GET /api/lessons/`
+- `GET /api/progress/`
+- `POST /api/progress/complete-lesson/`
