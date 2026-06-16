@@ -39,6 +39,15 @@ python manage.py bootstrap_jyoo --with-content
 python manage.py runserver
 ```
 
+Build and run the backend Docker image:
+
+```bash
+docker build -t jyoo-backend ./backend
+docker run --rm -p 8000:8000 --env-file backend/.env jyoo-backend
+```
+
+The image starts Gunicorn on `PORT` or `8000`. On pushes to the `prod` branch, GitHub Actions builds and publishes the backend image to GHCR as `ghcr.io/<owner>/<repo>-backend` with `prod` and `sha-<commit>` tags.
+
 `bootstrap_jyoo` seeds the Django Groups/RBAC setup, the active MVP heart/streak/points logic, the active Gemini Flash-Lite + TTS provider profile, and starter lessons/games when the database is empty. You can also run it from the repo root with `npm run bootstrap:backend`.
 
 For local development, `TINGTING_SEND_REAL_SMS=False` uses mock OTP delivery. Set `EXPOSE_DEV_OTP=True` only when you intentionally want the send-OTP endpoint to return the OTP during local testing.
