@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -37,44 +38,47 @@ export default function ProfileScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
-          <View style={styles.avatar}>
-            <JyooMascot mood={user?.avatar_mood || 'delighted'} size={118} />
+          <View style={styles.identity}>
+            <Text style={styles.kicker}>profile</Text>
+            <Text style={styles.name}>{user?.display_name || 'Jyoo learner'}</Text>
+            <Text style={styles.phone}>{user?.phone_number || 'Phone learner'}</Text>
           </View>
-          <Text style={styles.name}>{user?.display_name || 'Jyoo learner'}</Text>
-          <Text style={styles.phone}>{user?.phone_number || 'Phone learner'}</Text>
+          <JyooMascot mood={user?.avatar_mood || 'delighted'} size={84} />
         </View>
 
         <View style={styles.stats}>
           {[
-            ['Points', points],
-            ['Hearts', lives],
-            ['Lessons', realLessonCount],
-            ['Streak', streak],
-          ].map(([label, value]) => (
-            <View key={label} style={styles.stat}>
-              <Text style={styles.statValue}>{value}</Text>
-              <Text style={styles.statLabel}>{label}</Text>
+            { label: 'Points', value: points, icon: 'star' as const },
+            { label: 'Hearts', value: lives, icon: 'heart' as const },
+            { label: 'Lessons', value: realLessonCount, icon: 'book' as const },
+            { label: 'Streak', value: streak, icon: 'flame' as const },
+          ].map((item) => (
+            <View key={item.label} style={styles.stat}>
+              <Ionicons name={item.icon} size={17} color={BrandColors.coral} />
+              <Text style={styles.statValue}>{item.value}</Text>
+              <Text style={styles.statLabel}>{item.label}</Text>
             </View>
           ))}
         </View>
 
         <View style={styles.actions}>
-          <Pressable style={[styles.action, styles.featureAction]} onPress={() => router.push('/chat')}>
-            <Text style={styles.actionTitle}>Talk with Jyoo</Text>
-            <Text style={styles.actionCopy}>Practice phrases, ask for drills, and hear words aloud.</Text>
-          </Pressable>
-          <Pressable style={[styles.action, styles.featureAction]} onPress={() => router.push('/progress-report')}>
-            <Text style={styles.actionTitle}>Progress card</Text>
-            <Text style={styles.actionCopy}>See your level, focus, and today’s tiny plan.</Text>
-          </Pressable>
-          <Pressable style={styles.action} onPress={() => router.push('/leaderboard')}>
-            <Text style={styles.actionTitle}>Leaderboard</Text>
-            <Text style={styles.actionCopy}>See who owns the courtyard this week.</Text>
-          </Pressable>
-          <Pressable style={styles.action} onPress={() => router.push('/friends')}>
-            <Text style={styles.actionTitle}>Friends</Text>
-            <Text style={styles.actionCopy}>Practice with your small Jyoo circle.</Text>
-          </Pressable>
+          {[
+            { title: 'Talk with Jyoo', copy: 'Practice phrases and hear words aloud.', route: '/chat' as const, icon: 'chatbubble-ellipses' as const },
+            { title: 'Progress card', copy: 'Your focus, level, and next tiny plan.', route: '/progress-report' as const, icon: 'analytics' as const },
+            { title: 'Leaderboard', copy: 'See who owns the courtyard this week.', route: '/leaderboard' as const, icon: 'trophy' as const },
+            { title: 'Friends', copy: 'Practice with your small Jyoo circle.', route: '/friends' as const, icon: 'people' as const },
+          ].map((item) => (
+            <Pressable key={item.title} style={styles.action} onPress={() => router.push(item.route)}>
+              <View style={styles.actionIcon}>
+                <Ionicons name={item.icon} size={19} color={BrandColors.ink} />
+              </View>
+              <View style={styles.actionCopyWrap}>
+                <Text style={styles.actionTitle}>{item.title}</Text>
+                <Text style={styles.actionCopy}>{item.copy}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#a4a9b6" />
+            </Pressable>
+          ))}
         </View>
 
         <Pressable style={styles.logout} onPress={handleSignOut}>
@@ -97,24 +101,33 @@ const styles = StyleSheet.create({
     paddingBottom: 42,
   },
   hero: {
+    minHeight: 132,
     alignItems: 'center',
-    paddingTop: 8,
-    paddingBottom: 22,
+    backgroundColor: BrandColors.yellow,
+    borderRadius: 22,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
   },
-  avatar: {
-    height: 150,
-    justifyContent: 'center',
-    marginBottom: 4,
+  identity: {
+    flex: 1,
+  },
+  kicker: {
+    color: BrandColors.coral,
+    fontFamily: BrandFonts.nav,
+    fontSize: 12,
+    textTransform: 'uppercase',
   },
   name: {
     color: BrandColors.ink,
     fontFamily: BrandFonts.display,
     fontSize: 34,
-    lineHeight: 36,
-    textAlign: 'center',
+    lineHeight: 35,
   },
   phone: {
-    color: '#777b8e',
+    color: 'rgba(43,45,68,0.72)',
     fontFamily: BrandFonts.body,
     fontSize: 15,
     marginTop: 2,
@@ -122,14 +135,16 @@ const styles = StyleSheet.create({
   stats: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 18,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#e9edf2',
+    gap: 8,
+    marginTop: 14,
   },
   stat: {
     alignItems: 'center',
+    backgroundColor: '#f3f5f7',
+    borderRadius: 18,
     flex: 1,
+    minHeight: 82,
+    justifyContent: 'center',
   },
   statValue: {
     color: BrandColors.ink,
@@ -143,24 +158,36 @@ const styles = StyleSheet.create({
     marginTop: -3,
   },
   actions: {
-    marginTop: 28,
-    gap: 18,
+    marginTop: 18,
+    gap: 9,
   },
   action: {
-    paddingVertical: 12,
-  },
-  featureAction: {
-    borderRadius: 22,
-    backgroundColor: '#fff7df',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderColor: '#eceff4',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#eedb98',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
+    flexDirection: 'row',
+    gap: 12,
+    minHeight: 76,
+    paddingHorizontal: 14,
+  },
+  actionIcon: {
+    alignItems: 'center',
+    backgroundColor: '#fff4cf',
+    borderRadius: 17,
+    height: 34,
+    justifyContent: 'center',
+    width: 34,
+  },
+  actionCopyWrap: {
+    flex: 1,
   },
   actionTitle: {
     color: BrandColors.ink,
     fontFamily: BrandFonts.display,
-    fontSize: 26,
+    fontSize: 22,
+    lineHeight: 24,
   },
   actionCopy: {
     color: '#65697b',

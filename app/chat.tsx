@@ -2,12 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { createAudioPlayer } from 'expo-audio';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { JyooMascot } from '../components/JyooMascot';
 import { BrandColors, BrandFonts } from '../constants/Brand';
 import { api } from '../lib/api';
+
+const soundIcon = require('../assets/icons/soundicon.png');
 
 type Message = {
   role: 'learner' | 'jyoo';
@@ -109,8 +111,8 @@ export default function ChatScreen() {
           <Ionicons name="chevron-back" size={24} color={BrandColors.ink} />
         </Pressable>
         <View style={styles.titleWrap}>
-          <Text style={styles.kicker}>Jyoo practice room</Text>
-          <Text style={styles.title}>Talk it out</Text>
+          <Text style={styles.kicker}>practice room</Text>
+          <Text style={styles.title}>Talk with Jyoo</Text>
         </View>
         <JyooMascot mood="delighted" size={54} />
       </View>
@@ -123,7 +125,7 @@ export default function ChatScreen() {
               <Text style={[styles.bubbleText, item.role === 'learner' && styles.learnerText]}>{item.text}</Text>
               {!!practice && (
                 <Pressable style={styles.practice} onPress={() => playPhrase(practice.phrase)}>
-                  <Ionicons name="volume-high" size={17} color={BrandColors.ink} />
+                  <Image source={soundIcon} style={styles.practiceSoundIcon} resizeMode="contain" />
                   <Text style={styles.practiceText}>{practice.phrase}</Text>
                   <Text style={styles.devanagari}>{practice.devanagari}</Text>
                 </Pressable>
@@ -165,26 +167,27 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#fffaf0' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 12 },
-  iconButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  screen: { flex: 1, backgroundColor: BrandColors.white },
+  header: { minHeight: 88, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 12 },
+  iconButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#f3f5f7', alignItems: 'center', justifyContent: 'center' },
   titleWrap: { flex: 1 },
   kicker: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
-  title: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 32, lineHeight: 34 },
-  thread: { padding: 18, gap: 12 },
-  bubble: { maxWidth: '88%', borderRadius: 22, padding: 14, borderWidth: 1 },
-  jyooBubble: { alignSelf: 'flex-start', backgroundColor: '#fff', borderColor: '#f0e1b2' },
+  title: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 30, lineHeight: 32 },
+  thread: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 16, gap: 10 },
+  bubble: { maxWidth: '88%', borderRadius: 20, padding: 14, borderWidth: 1 },
+  jyooBubble: { alignSelf: 'flex-start', backgroundColor: '#f8fafc', borderColor: '#e8edf3' },
   learnerBubble: { alignSelf: 'flex-end', backgroundColor: BrandColors.ink, borderColor: BrandColors.ink },
   bubbleText: { color: BrandColors.ink, fontFamily: BrandFonts.body, fontSize: 15, lineHeight: 22 },
   learnerText: { color: BrandColors.white },
-  practice: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: '#fff4c7', borderRadius: 18, paddingVertical: 8, paddingHorizontal: 12 },
+  practice: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: '#fff4c7', borderRadius: 18, paddingVertical: 7, paddingHorizontal: 9 },
+  practiceSoundIcon: { width: 26, height: 26 },
   practiceText: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 17 },
   devanagari: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 14 },
   starters: { paddingHorizontal: 18, paddingBottom: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  starter: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#eadcae', borderRadius: 18, paddingVertical: 9, paddingHorizontal: 12 },
+  starter: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e8edf3', borderRadius: 18, paddingVertical: 9, paddingHorizontal: 12 },
   starterText: { color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 13 },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingTop: 10, backgroundColor: '#fffaf0' },
-  input: { flex: 1, minHeight: 52, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: '#eadcae', paddingHorizontal: 16, color: BrandColors.ink, fontFamily: BrandFonts.body, fontSize: 15 },
+  composer: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: '#eef1f5', paddingHorizontal: 18, paddingTop: 10, backgroundColor: BrandColors.white },
+  input: { flex: 1, minHeight: 52, borderRadius: 18, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e8edf3', paddingHorizontal: 16, color: BrandColors.ink, fontFamily: BrandFonts.body, fontSize: 15 },
   send: { width: 52, height: 52, borderRadius: 18, backgroundColor: BrandColors.coral, alignItems: 'center', justifyContent: 'center' },
   sendDisabled: { opacity: 0.45 },
 });
