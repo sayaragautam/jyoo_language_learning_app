@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import { JyooMascot } from '../../components/JyooMascot';
 import { BrandColors, BrandFonts } from '../../constants/Brand';
 import { api, PublicJyooUser } from '../../lib/api';
 
@@ -32,12 +33,15 @@ export default function LeagueTabScreen() {
       </View>
 
       <View style={styles.podium}>
-        <Text style={styles.podiumLabel}>This week’s guardian</Text>
-        <Text style={styles.podiumName}>{loading ? 'Loading...' : champion?.display_name || 'Invite friends'}</Text>
-        <View style={styles.podiumMeta}>
-          <Ionicons name="star" size={16} color={BrandColors.coral} />
-          <Text style={styles.podiumPoints}>{champion ? `${champion.points} points` : 'Start a league with friends'}</Text>
+        <View style={styles.podiumCopy}>
+          <Text style={styles.podiumLabel}>This week’s guardian</Text>
+          <Text style={styles.podiumName}>{loading ? 'Loading...' : champion?.display_name || 'Invite friends'}</Text>
+          <View style={styles.podiumMeta}>
+            <Ionicons name="star" size={16} color={BrandColors.coral} />
+            <Text style={styles.podiumPoints}>{champion ? `${champion.points} points` : 'Start a league with friends'}</Text>
+          </View>
         </View>
+        <JyooMascot mood="joy" size={78} />
       </View>
 
       <View style={styles.board}>
@@ -47,7 +51,7 @@ export default function LeagueTabScreen() {
           <Text style={styles.empty}>Add friends to start a real leaderboard.</Text>
         ) : (
           rows.map((row, index) => (
-            <View key={row.id} style={styles.row}>
+            <View key={row.id} style={[styles.row, index === 0 && styles.firstRow]}>
               <View style={[styles.rankBadge, index === 0 && styles.gold]}>
                 <Text style={styles.rank}>{index + 1}</Text>
               </View>
@@ -71,13 +75,15 @@ const styles = StyleSheet.create({
   kicker: { color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.8 },
   title: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 32, lineHeight: 33 },
   addButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: BrandColors.ink },
-  podium: { minHeight: 154, borderRadius: 30, backgroundColor: BrandColors.yellow, padding: 20, justifyContent: 'center', marginTop: 8 },
+  podium: { minHeight: 142, borderRadius: 24, backgroundColor: BrandColors.yellow, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 12, marginTop: 8 },
+  podiumCopy: { flex: 1 },
   podiumLabel: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
   podiumName: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 36, lineHeight: 38, marginTop: 3 },
   podiumMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   podiumPoints: { color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 15 },
   board: { marginTop: 18, gap: 8 },
-  row: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, paddingHorizontal: 10 },
+  row: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, paddingHorizontal: 10 },
+  firstRow: { backgroundColor: '#fff8df' },
   rankBadge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#edf1f4' },
   gold: { backgroundColor: '#fff4cf' },
   rank: { color: BrandColors.ink, fontFamily: BrandFonts.number, fontSize: 18 },
