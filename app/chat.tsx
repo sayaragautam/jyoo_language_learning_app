@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createAudioPlayer } from 'expo-audio';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { JyooMascot } from '../components/JyooMascot';
@@ -15,9 +15,15 @@ type Message = {
   role: 'learner' | 'jyoo';
   text: string;
   practice?: string;
+  nextPrompt?: string;
 };
 
-const STARTERS = ['Let us talk naturally', 'Teach me market phrases', 'Quiz my weak words', 'Give me a 30 sec drill'];
+const STARTERS = [
+  { label: 'Translate', prompt: 'How do I say thank you?' },
+  { label: 'Correct me', prompt: 'Correct this: ji Nepalbhasa sikay' },
+  { label: 'Roleplay', prompt: 'Roleplay ordering tea with me.' },
+  { label: 'Quiz', prompt: 'Quiz me on market phrases.' },
+];
 const KNOWN_PHRASES = [
   { phrase: 'ase', devanagari: 'असे' },
   { phrase: 'baa', devanagari: 'बा' },
@@ -94,10 +100,12 @@ async function playPhrase(text: string) {
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const scrollRef = useRef<ScrollView>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'jyoo',
-      text: 'Talk to me naturally. I can chat, explain, quiz, or turn your day into tiny Nepalbhasa practice.',
+      text: 'I am Jyoo Sika. Ask naturally, try a sentence, or request a phrase. I will keep the Nepal Bhasa precise.',
+      nextPrompt: 'Ask for one phrase you would actually use today.',
     },
   ]);
   const [text, setText] = useState('');
@@ -122,6 +130,7 @@ export default function ChatScreen() {
           role: 'jyoo',
           text: response.reply,
           practice: getPlayablePractice(response.practice)?.phrase,
+          nextPrompt: response.next_prompt,
         },
       ]);
     } catch {
@@ -130,6 +139,7 @@ export default function ChatScreen() {
         {
           role: 'jyoo',
           text: 'I lost the thread for a second. Ask again, or tell me what you want to practice.',
+          nextPrompt: 'Try asking for one useful phrase.',
         },
       ]);
     } finally {
@@ -138,45 +148,74 @@ export default function ChatScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 10 }]}>
+    <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top + 8 }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
         <Pressable style={styles.iconButton} onPress={() => router.back()}>
           <Ionicons name="chevron-back" size={24} color={BrandColors.ink} />
         </Pressable>
         <View style={styles.titleWrap}>
-          <Text style={styles.kicker}>practice room</Text>
-          <Text style={styles.title}>Talk with Jyoo</Text>
+          <Text style={styles.kicker}>nepal bhasa tutor</Text>
+          <Text style={styles.title}>Jyoo Sika</Text>
+          <Text style={styles.subtitle}>truthful phrases, gentle correction</Text>
         </View>
         <JyooMascot mood="delighted" size={54} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.thread} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.thread}
+        showsVerticalScrollIndicator={false}
+        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+      >
         {messages.map((item, index) => {
           const practice = getPlayablePractice(item.practice);
+          const isLearner = item.role === 'learner';
           return (
-            <View key={`${item.role}-${index}`} style={[styles.bubble, item.role === 'learner' ? styles.learnerBubble : styles.jyooBubble]}>
-              <Text style={[styles.bubbleText, item.role === 'learner' && styles.learnerText]}>{item.text}</Text>
+            <View key={`${item.role}-${index}`} style={[styles.messageRow, isLearner && styles.learnerRow]}>
+              {!isLearner && (
+                <View style={styles.teacherMark}>
+                  <Text style={styles.teacherInitial}>सि</Text>
+                </View>
+              )}
+              <View style={[styles.bubble, isLearner ? styles.learnerBubble : styles.jyooBubble]}>
+                {!isLearner && <Text style={styles.bubbleLabel}>Jyoo Sika</Text>}
+                <Text style={[styles.bubbleText, isLearner && styles.learnerText]}>{item.text}</Text>
+                {!!item.nextPrompt && !isLearner && (
+                  <View style={styles.microTask}>
+                    <Text style={styles.microTaskLabel}>next</Text>
+                    <Text style={styles.microTaskText}>{item.nextPrompt}</Text>
+                  </View>
+                )}
               {!!practice && (
                 <Pressable style={styles.practice} onPress={() => playPhrase(practice.phrase)}>
                   <Image source={soundIcon} style={styles.practiceSoundIcon} resizeMode="contain" />
-                  <Text style={styles.practiceText}>{practice.phrase}</Text>
-                  <Text style={styles.devanagari}>{practice.devanagari}</Text>
+                  <View>
+                    <Text style={styles.practiceText}>{practice.devanagari}</Text>
+                    <Text style={styles.devanagari}>{practice.phrase}</Text>
+                  </View>
                 </Pressable>
               )}
+              </View>
             </View>
           );
         })}
         {isLoading && (
-          <View style={[styles.bubble, styles.jyooBubble]}>
-            <Text style={styles.bubbleText}>Jyoo is making a tiny drill...</Text>
+          <View style={styles.messageRow}>
+            <View style={styles.teacherMark}>
+              <Text style={styles.teacherInitial}>सि</Text>
+            </View>
+            <View style={[styles.bubble, styles.jyooBubble]}>
+              <Text style={styles.bubbleLabel}>Jyoo Sika</Text>
+              <Text style={styles.bubbleText}>Reading carefully...</Text>
+            </View>
           </View>
         )}
       </ScrollView>
 
       <View style={styles.starters}>
         {STARTERS.map((item) => (
-          <Pressable key={item} style={styles.starter} onPress={() => send(item)}>
-            <Text style={styles.starterText}>{item}</Text>
+          <Pressable key={item.label} style={styles.starter} onPress={() => send(item.prompt)}>
+            <Text style={styles.starterText}>{item.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -185,7 +224,7 @@ export default function ChatScreen() {
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder="Chat, ask, translate, or practice"
+          placeholder="Ask, try a sentence, or request a phrase"
           placeholderTextColor="#8a8fa3"
           style={styles.input}
           returnKeyType="send"
@@ -195,7 +234,7 @@ export default function ChatScreen() {
           <Ionicons name="send" size={19} color={BrandColors.white} />
         </Pressable>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -206,12 +245,21 @@ const styles = StyleSheet.create({
   titleWrap: { flex: 1 },
   kicker: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
   title: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 30, lineHeight: 32 },
+  subtitle: { color: '#6C7182', fontFamily: BrandFonts.body, fontSize: 12, marginTop: 1 },
   thread: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 16, gap: 10 },
-  bubble: { maxWidth: '88%', borderRadius: 20, padding: 14, borderWidth: 1 },
-  jyooBubble: { alignSelf: 'flex-start', backgroundColor: '#f8fafc', borderColor: '#e8edf3' },
+  messageRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 9 },
+  learnerRow: { justifyContent: 'flex-end' },
+  teacherMark: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF4CF' },
+  teacherInitial: { color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 15 },
+  bubble: { maxWidth: '86%', borderRadius: 20, padding: 14, borderWidth: 1 },
+  jyooBubble: { flex: 1, alignSelf: 'flex-start', backgroundColor: '#f8fafc', borderColor: '#e8edf3' },
   learnerBubble: { alignSelf: 'flex-end', backgroundColor: BrandColors.ink, borderColor: BrandColors.ink },
+  bubbleLabel: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 11, marginBottom: 5, textTransform: 'uppercase' },
   bubbleText: { color: BrandColors.ink, fontFamily: BrandFonts.body, fontSize: 15, lineHeight: 22 },
   learnerText: { color: BrandColors.white },
+  microTask: { marginTop: 11, borderLeftWidth: 3, borderLeftColor: BrandColors.yellow, paddingLeft: 10 },
+  microTaskLabel: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 10, textTransform: 'uppercase' },
+  microTaskText: { color: BrandColors.ink, fontFamily: BrandFonts.body, fontSize: 13, lineHeight: 18, marginTop: 1 },
   practice: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: '#fff4c7', borderRadius: 18, paddingVertical: 7, paddingHorizontal: 9 },
   practiceSoundIcon: { width: 26, height: 26 },
   practiceText: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 17 },
