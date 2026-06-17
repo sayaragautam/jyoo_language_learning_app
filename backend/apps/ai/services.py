@@ -210,6 +210,13 @@ def _phrase_label(english: str) -> str:
     return "thank you" if english == "thanks" else english
 
 
+def _english_for_phrase(phrase: str) -> str:
+    for english, mapped_phrase in APPROVED_CHAT_PHRASES.items():
+        if mapped_phrase == phrase and english != "thanks":
+            return _phrase_label(english)
+    return "practice phrase"
+
+
 def _format_chat_phrase(phrase: str, english: str, lead: str = "Use this common beginner form.") -> str:
     return (
         f"{lead}\n"
@@ -315,6 +322,8 @@ def sanitize_chat_result(payload: dict[str, Any], result: dict[str, Any]) -> dic
     reply = str(result.get("reply") or "").strip()
     reply = re.sub(r"[ \t]+", " ", reply)
     reply = re.sub(r"\n{3,}", "\n\n", reply) or local_chat(payload)["reply"]
+    if practice and "Devanagari:" not in reply:
+        reply = f"{reply}\n\n{_format_chat_phrase(practice, _english_for_phrase(practice))}"
     next_prompt = _compact_text(result.get("next_prompt")) or "Want a tiny speaking drill next?"
     return {
         "reply": reply,
