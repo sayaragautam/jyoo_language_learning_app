@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { createAudioPlayer } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import { useLocalSearchParams, useRouter } from "expo-router";

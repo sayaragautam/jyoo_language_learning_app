@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { DotLottie } from '@lottiefiles/dotlottie-react-native';
 import { useMemo, useState } from 'react';
 import { Platform, StyleSheet, UIManager, View, type ViewStyle } from 'react-native';
