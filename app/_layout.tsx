@@ -95,6 +95,7 @@ function RootLayoutContent({ loaded }: { loaded: boolean }) {
             <Stack.Screen name="leaderboard" options={{ headerShown: false }} />
             <Stack.Screen name="friends" options={{ headerShown: false }} />
             <Stack.Screen name="friend/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="notifications" options={{ headerShown: false }} />
             <Stack.Screen name="chat" options={{ headerShown: false }} />
             <Stack.Screen name="progress-report" options={{ headerShown: false }} />
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

@@ -18,6 +18,7 @@ export default function FriendProfileScreen() {
   const [activeDuel, setActiveDuel] = useState<DuelChallenge | null>(null);
   const [duelAnswers, setDuelAnswers] = useState<Record<string, string>>({});
   const [startedAt, setStartedAt] = useState(0);
+  const [duelRemainingMs, setDuelRemainingMs] = useState(0);
 
   const loadProfile = useCallback(() => {
     if (!id) return;
@@ -40,8 +41,8 @@ export default function FriendProfileScreen() {
     setLoading(true);
     try {
       const response = await api.createDuel(friend.id, {
-        title: 'Rooftop Word Rush',
-        prompt: 'Same real questions for both friends. Accuracy wins.',
+        title: 'Friends Clash',
+        prompt: 'Timed race. Same questions. Accuracy wins, speed breaks close calls.',
         reward_points: 40,
         total_rounds: 7,
       });
@@ -76,6 +77,7 @@ export default function FriendProfileScreen() {
     setActiveDuel(duel);
     setDuelAnswers({});
     setStartedAt(Date.now());
+    setDuelRemainingMs(duel.duration_limit_ms || 300000);
   };
 
   const submitDuel = async () => {
@@ -98,12 +100,38 @@ export default function FriendProfileScreen() {
     }
   };
 
+  useEffect(() => {
+    if (!activeDuel || !startedAt) return;
+    const limit = activeDuel.duration_limit_ms || 300000;
+    const timer = setInterval(() => {
+      const remaining = Math.max(0, limit - (Date.now() - startedAt));
+      setDuelRemainingMs(remaining);
+      if (remaining <= 0) {
+        clearInterval(timer);
+        const answers = activeDuel.rounds.map((round) => ({ round_id: round.id, answer: duelAnswers[round.id] || '' }));
+        api
+          .submitDuelAnswers(activeDuel.id, answers, limit)
+          .then((response) => {
+            setDuels((items) => items.map((item) => (item.id === activeDuel.id ? response.duel : item)));
+            toast.show('Time up. Answers locked.', 'success');
+          })
+          .catch((caught) => toast.show(caught instanceof Error ? caught.message : 'Could not submit duel.', 'error'))
+          .finally(() => setActiveDuel(null));
+      }
+    }, 500);
+    return () => clearInterval(timer);
+  }, [activeDuel, duelAnswers, startedAt, toast]);
+
+  const duelSeconds = Math.ceil(duelRemainingMs / 1000);
+  const duelClock = `${Math.floor(duelSeconds / 60)}:${String(duelSeconds % 60).padStart(2, '0')}`;
+  const duelUrgent = duelRemainingMs <= 30000;
+
   return (
-    <View style={styles.screen}>
-      <BackButton />
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <BackButton style={styles.backButton} />
       <View style={styles.hero}>
         <JyooMascot mood="delighted" size={138} />
-        <Text style={styles.kicker}>courtyard friend</Text>
+        <Text style={styles.kicker}>versus screen</Text>
         <Text style={styles.title}>{friend?.display_name || 'Loading...'}</Text>
         <Text style={styles.phone}>{friend?.phone_number}</Text>
       </View>
@@ -117,8 +145,18 @@ export default function FriendProfileScreen() {
             <Stat label="Streak" value={`${friend.streak}d`} />
             <Stat label="League" value={friend.points >= 500 ? 'Gold' : friend.points >= 150 ? 'Silver' : 'Bahal'} />
           </View>
+          <View style={styles.vsPanel}>
+            <View style={styles.vsAvatar}>
+              <Text style={styles.vsAvatarText}>You</Text>
+            </View>
+            <Text style={styles.vsText}>VS</Text>
+            <View style={[styles.vsAvatar, styles.vsAvatarFriend]}>
+              <Text style={styles.vsAvatarText}>{friend.display_name.slice(0, 1).toUpperCase()}</Text>
+            </View>
+          </View>
           <Pressable style={styles.challenge} onPress={startDuel} disabled={loading || friend.is_self}>
-            <Text style={styles.challengeText}>{friend.is_self ? 'Your own profile' : 'Start rooftop duel'}</Text>
+            <Text style={styles.challengeText}>{friend.is_self ? 'Your own profile' : 'Friends Clash'}</Text>
+            {!friend.is_self && <Text style={styles.challengeSubtext}>Timed race. Same questions. Fastest learner wins bonus XP.</Text>}
           </Pressable>
           <View style={styles.duelList}>
             <Text style={styles.sectionTitle}>Duel history</Text>
@@ -159,6 +197,10 @@ export default function FriendProfileScreen() {
       <Modal visible={!!activeDuel} animationType="slide" onRequestClose={() => setActiveDuel(null)}>
         <ScrollView style={styles.modalScreen} contentContainerStyle={styles.modalContent}>
           <BackButton onPress={() => setActiveDuel(null)} />
+          <View style={styles.duelClockRow}>
+            <Text style={[styles.duelClock, duelUrgent && styles.duelClockUrgent]}>{duelClock}</Text>
+            <Text style={styles.duelClockLabel}>Friends Clash timer</Text>
+          </View>
           <Text style={styles.modalTitle}>{activeDuel?.title}</Text>
           <Text style={styles.modalText}>{activeDuel?.prompt}</Text>
           {activeDuel?.rounds.map((round, index) => (
@@ -180,7 +222,7 @@ export default function FriendProfileScreen() {
           </Pressable>
         </ScrollView>
       </Modal>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -194,7 +236,9 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: BrandColors.white, padding: 24 },
+  screen: { flex: 1, backgroundColor: BrandColors.white },
+  content: { padding: 24, paddingBottom: 42 },
+  backButton: { marginTop: 0 },
   hero: { alignItems: 'center', paddingTop: 40 },
   kicker: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase' },
   title: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 42, lineHeight: 43, textAlign: 'center' },
@@ -206,6 +250,12 @@ const styles = StyleSheet.create({
   statLabel: { color: '#6C7182', fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
   challenge: { marginTop: 24, height: 56, borderRadius: 20, backgroundColor: BrandColors.yellow, alignItems: 'center', justifyContent: 'center' },
   challengeText: { color: BrandColors.ink, fontFamily: BrandFonts.button, fontSize: 17 },
+  challengeSubtext: { color: '#6C5D20', fontFamily: BrandFonts.body, fontSize: 12, marginTop: 1 },
+  vsPanel: { minHeight: 92, borderRadius: 24, backgroundColor: '#F6F8FA', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginTop: 20 },
+  vsAvatar: { width: 58, height: 58, borderRadius: 29, backgroundColor: BrandColors.yellow, alignItems: 'center', justifyContent: 'center' },
+  vsAvatarFriend: { backgroundColor: '#CFF0FD' },
+  vsAvatarText: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 18 },
+  vsText: { color: BrandColors.coral, fontFamily: BrandFonts.number, fontSize: 28 },
   duelList: { marginTop: 28 },
   sectionTitle: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 25, marginBottom: 10 },
   empty: { color: '#73788A', fontFamily: BrandFonts.body, fontSize: 15, lineHeight: 22 },
@@ -226,6 +276,10 @@ const styles = StyleSheet.create({
   modalContent: { padding: 24, paddingBottom: 34 },
   modalTitle: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 36, lineHeight: 38, marginTop: 24 },
   modalText: { color: '#73788A', fontFamily: BrandFonts.body, fontSize: 15, lineHeight: 22, marginTop: 6, marginBottom: 18 },
+  duelClockRow: { minHeight: 56, borderRadius: 20, backgroundColor: '#F6F8FA', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 18 },
+  duelClock: { color: BrandColors.ink, fontFamily: BrandFonts.number, fontSize: 24 },
+  duelClockUrgent: { color: BrandColors.coral },
+  duelClockLabel: { color: '#73788A', fontFamily: BrandFonts.nav, fontSize: 13 },
   roundCard: { marginBottom: 14, borderRadius: 24, backgroundColor: '#F6F8FA', padding: 16 },
   roundNumber: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
   roundPrompt: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 23, lineHeight: 25, marginVertical: 8 },

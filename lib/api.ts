@@ -49,6 +49,7 @@ export type DuelChallenge = {
   game_type: string;
   total_rounds: number;
   rounds: DuelRound[];
+  duration_limit_ms: number;
   status: 'pending' | 'active' | 'completed' | 'declined' | 'cancelled';
   challenger: PublicJyooUser;
   opponent: PublicJyooUser;

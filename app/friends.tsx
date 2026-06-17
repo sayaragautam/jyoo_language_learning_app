@@ -31,6 +31,7 @@ export default function FriendsScreen() {
   const [activeDuel, setActiveDuel] = useState<DuelChallenge | null>(null);
   const [duelAnswers, setDuelAnswers] = useState<Record<string, string>>({});
   const [duelStartedAt, setDuelStartedAt] = useState(0);
+  const [duelRemainingMs, setDuelRemainingMs] = useState(0);
 
   const loadFriends = async () => {
     const data = await api.friends();
@@ -103,8 +104,8 @@ export default function FriendsScreen() {
     setLoading(true);
     try {
       await api.createDuel(friend.id, {
-        title: 'Word Rush Duel',
-        prompt: 'Seven real Nepalbhasa questions. Accuracy wins, speed breaks close calls.',
+        title: 'Friends Clash',
+        prompt: 'Timed race. Same questions. Accuracy wins, speed breaks close calls.',
         reward_points: 35,
         total_rounds: 7,
       });
@@ -142,6 +143,7 @@ export default function FriendsScreen() {
     setActiveDuel(duel);
     setDuelAnswers({});
     setDuelStartedAt(Date.now());
+    setDuelRemainingMs(duel.duration_limit_ms || 300000);
   };
 
   const submitDuel = async () => {
@@ -164,6 +166,32 @@ export default function FriendsScreen() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!activeDuel || !duelStartedAt) return;
+    const limit = activeDuel.duration_limit_ms || 300000;
+    const timer = setInterval(() => {
+      const remaining = Math.max(0, limit - (Date.now() - duelStartedAt));
+      setDuelRemainingMs(remaining);
+      if (remaining <= 0) {
+        clearInterval(timer);
+        const answers = activeDuel.rounds.map((round) => ({ round_id: round.id, answer: duelAnswers[round.id] || '' }));
+        api
+          .submitDuelAnswers(activeDuel.id, answers, limit)
+          .then(async (response) => {
+            await loadFriends();
+            toast.show(response.duel.status === 'completed' ? `Time up. You earned +${response.awarded}.` : 'Time up. Waiting for your friend.', 'success');
+          })
+          .catch((error) => toast.show(error instanceof Error ? error.message : 'Could not submit duel.', 'error'))
+          .finally(() => setActiveDuel(null));
+      }
+    }, 500);
+    return () => clearInterval(timer);
+  }, [activeDuel, duelAnswers, duelStartedAt, toast]);
+
+  const duelSeconds = Math.ceil(duelRemainingMs / 1000);
+  const duelClock = `${Math.floor(duelSeconds / 60)}:${String(duelSeconds % 60).padStart(2, '0')}`;
+  const duelUrgent = duelRemainingMs <= 30000;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -322,6 +350,10 @@ export default function FriendsScreen() {
               <Text style={styles.text}>{activeDuel?.prompt}</Text>
             </View>
           </View>
+          <View style={styles.duelClockRow}>
+            <Text style={[styles.duelClock, duelUrgent && styles.duelClockUrgent]}>{duelClock}</Text>
+            <Text style={styles.duelClockLabel}>Friends Clash timer</Text>
+          </View>
           {activeDuel?.rounds.map((round, index) => (
             <View key={round.id} style={styles.roundCard}>
               <Text style={styles.roundNumber}>Round {index + 1}</Text>
@@ -408,6 +440,10 @@ const styles = StyleSheet.create({
   duelContent: { padding: 24, paddingBottom: 34 },
   duelHero: { minHeight: 150, flexDirection: 'row', alignItems: 'center', gap: 14 },
   duelHeroCopy: { flex: 1 },
+  duelClockRow: { minHeight: 54, borderRadius: 20, backgroundColor: '#F6F8FA', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 14 },
+  duelClock: { color: BrandColors.ink, fontFamily: BrandFonts.number, fontSize: 24 },
+  duelClockUrgent: { color: BrandColors.coral },
+  duelClockLabel: { color: '#777b8e', fontFamily: BrandFonts.nav, fontSize: 13 },
   roundCard: { marginBottom: 14, borderRadius: 24, backgroundColor: '#F6F8FA', padding: 16 },
   roundNumber: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
   roundPrompt: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 24, lineHeight: 26, marginTop: 4 },

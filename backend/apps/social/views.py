@@ -4,7 +4,8 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import IntegerField, Q, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -17,7 +18,7 @@ from apps.progress.models import UserGameState
 from .models import DuelChallenge, FriendRequest, Friendship, UserNotification
 
 User = get_user_model()
-DURATION_LIMIT_MS = 5 * 60 * 1000
+DURATION_LIMIT_MS = 90 * 1000
 DUEL_EXPIRY_HOURS = 48
 
 
@@ -26,7 +27,9 @@ def display_name(user):
 
 
 def public_user_payload(user):
-    state, _ = UserGameState.objects.get_or_create(user=user)
+    state = getattr(user, "game_state", None)
+    if state is None:
+        state, _ = UserGameState.objects.get_or_create(user=user)
     return {
         "id": user.id,
         "phone_number": user.phone_number,
@@ -238,6 +241,7 @@ def duel_payload(duel, viewer):
         "game_type": duel.game_type,
         "total_rounds": duel.total_rounds,
         "rounds": visible_rounds(duel.round_payload) if duel.status == DuelChallenge.Status.ACTIVE else [],
+        "duration_limit_ms": DURATION_LIMIT_MS,
         "status": duel.status,
         "challenger": public_user_payload(duel.challenger),
         "opponent": public_user_payload(duel.opponent),
@@ -395,8 +399,13 @@ def respond_friend_request(request, request_id):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def leaderboard(request):
-    users = User.objects.filter(is_active=True).select_related("game_state")
-    rows = sorted([public_user_payload(user) for user in users], key=lambda row: (-row["points"], row["display_name"]))[:100]
+    users = (
+        User.objects.filter(is_active=True)
+        .select_related("game_state")
+        .annotate(total_points=Coalesce("game_state__points", Value(0), output_field=IntegerField()))
+        .order_by("-total_points", "display_name")[:100]
+    )
+    rows = [public_user_payload(user) for user in users]
     ranked = []
     viewer_rank = None
     for index, row in enumerate(rows, start=1):
@@ -408,14 +417,12 @@ def leaderboard(request):
         ranked.append(row)
 
     if viewer_rank is None:
-        all_rows = sorted([public_user_payload(user) for user in users], key=lambda row: (-row["points"], row["display_name"]))
-        for index, row in enumerate(all_rows, start=1):
-            if row["id"] == request.user.id:
-                viewer_rank = index
-                row["rank"] = index
-                row["is_viewer"] = True
-                row["league"] = league_for_points(row["points"])["name"]
-                break
+        viewer_state, _ = UserGameState.objects.get_or_create(user=request.user)
+        higher_count = (
+            UserGameState.objects.filter(points__gt=viewer_state.points).count()
+            + UserGameState.objects.filter(points=viewer_state.points, user__display_name__lt=display_name(request.user)).count()
+        )
+        viewer_rank = higher_count + 1
     viewer_state, _ = UserGameState.objects.get_or_create(user=request.user)
     league = league_for_points(viewer_state.points)
     return Response(
@@ -467,8 +474,8 @@ def create_duel(request):
     if active_count >= 3:
         return Response({"detail": "Clear one active duel before starting another."}, status=400)
 
-    title = str(request.data.get("title") or "Word Rush Duel")[:120]
-    prompt = str(request.data.get("prompt") or "Answer the same Nepalbhasa round. Accuracy wins, speed breaks close calls.")[:220]
+    title = str(request.data.get("title") or "Friends Clash")[:120]
+    prompt = str(request.data.get("prompt") or "Race through the same Nepalbhasa questions. Accuracy wins, speed breaks close calls.")[:220]
     reward_points = int(request.data.get("reward_points") or 25)
     reward_points = max(10, min(100, reward_points))
     total_rounds = int(request.data.get("total_rounds") or 7)

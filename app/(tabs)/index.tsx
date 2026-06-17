@@ -292,18 +292,24 @@ export default function HomeScreen() {
             </View>
             <Text style={styles.notificationTitle}>Notifications</Text>
           </View>
-          <Pressable style={styles.bellButton} onPress={openNotifications}>
+          <Pressable
+            style={styles.bellButton}
+            onPress={() => {
+              openNotifications();
+              router.push('/notifications' as any);
+            }}
+          >
             <Ionicons name={unreadCount > 0 ? 'notifications' : 'notifications-outline'} size={20} color={BrandColors.ink} />
             {unreadCount > 0 && <Text style={styles.bellCount}>{unreadCount}</Text>}
           </Pressable>
         </View>
-        {[...notifications.slice(0, 3), ...smartNotifications.slice(0, Math.max(0, 3 - notifications.length))].map((item) => (
+        {[...notifications.slice(0, 2), ...smartNotifications.slice(0, Math.max(0, 2 - notifications.length))].map((item) => (
           <Pressable
             key={String(item.id)}
             style={styles.notificationRow}
             onPress={() => {
               openNotifications();
-              if (item.metadata?.duel_id) router.push('/friends');
+              router.push((item.metadata?.duel_id ? '/friends' : '/notifications') as any);
             }}
           >
             <View style={[styles.notificationDot, !item.is_read && styles.notificationDotUnread]} />
@@ -313,6 +319,10 @@ export default function HomeScreen() {
             </View>
           </Pressable>
         ))}
+        <Pressable style={styles.notificationAll} onPress={() => router.push('/notifications' as any)}>
+          <Text style={styles.notificationAllText}>View all updates</Text>
+          <Ionicons name="chevron-forward" size={15} color={BrandColors.ink} />
+        </Pressable>
       </View>
 
       {sections.map((section, sectionIndex) => {
@@ -421,6 +431,8 @@ const styles = StyleSheet.create({
   notificationCopy: { flex: 1 },
   notificationItemTitle: { color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 15 },
   notificationBody: { color: '#73788A', fontFamily: BrandFonts.body, fontSize: 13, lineHeight: 18, marginTop: 1 },
+  notificationAll: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  notificationAllText: { color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 14 },
   section: { marginTop: 10 },
   sectionHeader: {
     minHeight: 74,
