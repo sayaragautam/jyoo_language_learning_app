@@ -80,6 +80,18 @@ class AiTutorEndpointTests(TestCase):
         self.assertEqual(response.data["practice"], "chya ma")
         self.assertNotIn("lasakusa", response.data["reply"])
 
+    @override_settings(GEMINI_API_KEY="")
+    def test_chat_unknown_translation_does_not_match_command_word(self):
+        response = self.client.post(
+            "/api/ai/chat/",
+            {"message": "How do you say teacher in Newari?", "known_words": ["lasakusa", "dha"]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["source"], "local")
+        self.assertIn("do not know", response.data["reply"])
+        self.assertNotIn("Romanized: dha", response.data["reply"])
+
     @override_settings(GEMINI_API_KEY="fake-key")
     def test_chat_removes_unapproved_practice_from_gemini(self):
         with patch(

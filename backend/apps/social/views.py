@@ -458,6 +458,7 @@ def friend_profile(request, user_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_duel(request):
+    return Response({"detail": "Friends Clash is coming soon."}, status=503)
     opponent_id = request.data.get("opponent_id")
     opponent = User.objects.filter(id=opponent_id).first()
     if not opponent:
@@ -508,6 +509,7 @@ def create_duel(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def respond_duel(request, duel_id):
+    return Response({"detail": "Friends Clash is coming soon."}, status=503)
     duel = DuelChallenge.objects.filter(id=duel_id).select_related("challenger", "opponent", "winner").first()
     if not duel:
         return Response({"detail": "Duel not found."}, status=404)
@@ -545,6 +547,7 @@ def respond_duel(request, duel_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def submit_duel_answers(request, duel_id):
+    return Response({"detail": "Friends Clash is coming soon."}, status=503)
     with transaction.atomic():
         duel = (
             DuelChallenge.objects.select_for_update()

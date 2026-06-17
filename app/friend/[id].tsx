@@ -17,7 +17,7 @@ export default function FriendProfileScreen() {
   const [loading, setLoading] = useState(false);
   const [activeDuel, setActiveDuel] = useState<DuelChallenge | null>(null);
   const [duelAnswers, setDuelAnswers] = useState<Record<string, string>>({});
-  const [startedAt, setStartedAt] = useState(0);
+  const [startedAt] = useState(0);
   const [duelRemainingMs, setDuelRemainingMs] = useState(0);
 
   const loadProfile = useCallback(() => {
@@ -38,46 +38,17 @@ export default function FriendProfileScreen() {
 
   const startDuel = async () => {
     if (!friend) return;
-    setLoading(true);
-    try {
-      const response = await api.createDuel(friend.id, {
-        title: 'Friends Clash',
-        prompt: 'Timed race. Same questions. Accuracy wins, speed breaks close calls.',
-        reward_points: 40,
-        total_rounds: 7,
-      });
-      setDuels((items) => [response.duel, ...items]);
-      toast.show('Duel request sent.', 'success');
-    } catch (caught) {
-      toast.show(caught instanceof Error ? caught.message : 'Could not start duel.', 'error');
-    } finally {
-      setLoading(false);
-    }
+    toast.show('Friends Clash is coming soon.', 'success');
   };
 
   const respondDuel = async (duel: DuelChallenge, action: 'accept' | 'decline') => {
-    setLoading(true);
-    try {
-      const response = await api.respondDuel(duel.id, action);
-      setDuels((items) => items.map((item) => (item.id === duel.id ? response.duel : item)));
-      if (action === 'accept') openDuel(response.duel);
-      else toast.show('Duel declined.', 'success');
-    } catch (caught) {
-      toast.show(caught instanceof Error ? caught.message : 'Could not update duel.', 'error');
-    } finally {
-      setLoading(false);
-    }
+    void duel;
+    toast.show(action === 'decline' ? 'Friends Clash is paused for now.' : 'Friends Clash is coming soon.', 'success');
   };
 
   const openDuel = (duel: DuelChallenge) => {
-    if (duel.status !== 'active') {
-      toast.show(duel.status === 'pending' ? 'Waiting for acceptance.' : 'This duel is not playable.', 'error');
-      return;
-    }
-    setActiveDuel(duel);
-    setDuelAnswers({});
-    setStartedAt(Date.now());
-    setDuelRemainingMs(duel.duration_limit_ms || 300000);
+    void duel;
+    toast.show('Friends Clash is coming soon.', 'success');
   };
 
   const submitDuel = async () => {
@@ -155,8 +126,8 @@ export default function FriendProfileScreen() {
             </View>
           </View>
           <Pressable style={styles.challenge} onPress={startDuel} disabled={loading || friend.is_self}>
-            <Text style={styles.challengeText}>{friend.is_self ? 'Your own profile' : 'Friends Clash'}</Text>
-            {!friend.is_self && <Text style={styles.challengeSubtext}>Timed race. Same questions. Fastest learner wins bonus XP.</Text>}
+            <Text style={styles.challengeText}>{friend.is_self ? 'Your own profile' : 'Friends Clash soon'}</Text>
+            {!friend.is_self && <Text style={styles.challengeSubtext}>Timed 1v1 races are paused while we rebuild them.</Text>}
           </Pressable>
           <View style={styles.duelList}>
             <Text style={styles.sectionTitle}>Duel history</Text>
@@ -183,7 +154,7 @@ export default function FriendProfileScreen() {
                     <Text style={styles.duelState}>{duel.status === 'completed' ? (duel.winner_id ? 'done' : 'draw') : 'wait'}</Text>
                   ) : duel.status === 'active' ? (
                     <Pressable style={styles.playButton} onPress={() => openDuel(duel)} disabled={loading}>
-                      <Text style={styles.playText}>Play</Text>
+                      <Text style={styles.playText}>Soon</Text>
                     </Pressable>
                   ) : (
                     <Text style={styles.duelState}>sent</Text>

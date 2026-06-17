@@ -226,17 +226,44 @@ def _format_chat_phrase(phrase: str, english: str, lead: str = "Use this common 
     )
 
 
+def _direct_translation_target(message: str) -> str:
+    patterns = [
+        r"how do (?:i|you|u) say (?P<target>.+?)(?: in (?:newari|nepal bhasa|nepalbhasa))?$",
+        r"translate (?P<target>.+?)(?: to (?:newari|nepal bhasa|nepalbhasa))?$",
+        r"what is (?P<target>.+?)(?: in (?:newari|nepal bhasa|nepalbhasa))?$",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, message)
+        if match:
+            return _normalize_lookup(match.group("target"))
+    return ""
+
+
 def local_chat(payload: dict[str, Any]) -> dict[str, str]:
     message = _normalize_lookup(payload.get("message"))
     phrasebook = _allowed_chat_phrases(payload)
     available_phrases = list(dict.fromkeys(phrasebook.values()))
 
-    direct_question = any(
-        trigger in message
-        for trigger in ("how do i say", "how do you say", "say ", "translate", "what is")
-    )
+    target = _direct_translation_target(message)
+    if target:
+        for english, phrase in sorted(phrasebook.items(), key=lambda item: len(item[0]), reverse=True):
+            if target == english:
+                label = _phrase_label(english)
+                return {
+                    "reply": _format_chat_phrase(phrase, label),
+                    "practice": phrase,
+                    "next_prompt": "Say it back once.",
+                }
+        practice = next((phrase for phrase in ("lasakusa", "subhay", "jyu") if phrase in available_phrases), "")
+        return {
+            "reply": f"I do not know the Nepal Bhasa for \"{target}\" yet. I can translate only approved lesson words right now.",
+            "practice": practice,
+            "next_prompt": "Try a lesson word.",
+        }
+
+    direct_question = any(trigger in message for trigger in ("say ", "translate", "what is"))
     for english, phrase in sorted(phrasebook.items(), key=lambda item: len(item[0]), reverse=True):
-        if english in message and direct_question:
+        if direct_question and re.search(rf"(^|\\s){re.escape(english)}($|\\s)", message):
             label = _phrase_label(english)
             return {
                 "reply": _format_chat_phrase(phrase, label),

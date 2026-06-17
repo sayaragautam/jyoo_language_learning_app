@@ -47,41 +47,11 @@ class DuelChallengeTests(TestCase):
 
         response = self.client.post("/api/social/friends/duels/", {"opponent_id": stranger.id}, format="json")
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.data["detail"], "Friends Clash is coming soon.")
 
-    def test_duel_requires_acceptance_then_resolves_and_awards_winner(self):
+    def test_duel_creation_is_paused(self):
         create_response = self.client.post("/api/social/friends/duels/", {"opponent_id": self.friend.id, "reward_points": 25}, format="json")
-        self.assertEqual(create_response.status_code, 201)
-        duel_id = create_response.data["duel"]["id"]
-        self.assertEqual(create_response.data["duel"]["status"], DuelChallenge.Status.PENDING)
-        self.assertEqual(UserNotification.objects.filter(user=self.friend, kind=UserNotification.Kind.DUEL_CHALLENGE).count(), 1)
-
-        locked_response = self.client.post(f"/api/social/friends/duels/{duel_id}/answers/", {"answers": []}, format="json")
-        self.assertEqual(locked_response.status_code, 400)
-        self.client.force_authenticate(self.friend)
-        accept_response = self.client.post(f"/api/social/friends/duels/{duel_id}/respond/", {"action": "accept"}, format="json")
-        self.assertEqual(accept_response.status_code, 200)
-        self.assertEqual(accept_response.data["duel"]["status"], DuelChallenge.Status.ACTIVE)
-        rounds = accept_response.data["duel"]["rounds"]
-        friend_answers = [{"round_id": row["id"], "answer": row["choices"][0]} for row in rounds]
-        friend_response = self.client.post(
-            f"/api/social/friends/duels/{duel_id}/answers/",
-            {"answers": friend_answers, "duration_ms": 120000},
-            format="json",
-        )
-        self.assertEqual(friend_response.status_code, 200)
-
-        duel = DuelChallenge.objects.get(id=duel_id)
-        perfect_answers = [{"round_id": row["id"], "answer": row["correct_answer"]} for row in duel.round_payload]
-        self.client.force_authenticate(self.user)
-        final_response = self.client.post(
-            f"/api/social/friends/duels/{duel_id}/answers/",
-            {"answers": perfect_answers, "duration_ms": 60000},
-            format="json",
-        )
-
-        self.assertEqual(final_response.status_code, 200)
-        self.assertEqual(final_response.data["duel"]["status"], DuelChallenge.Status.COMPLETED)
-        self.assertEqual(final_response.data["duel"]["winner_id"], self.user.id)
-        self.assertEqual(UserGameState.objects.get(user=self.user).points, 25)
-        self.assertEqual(UserGameState.objects.get(user=self.friend).points, 5)
+        self.assertEqual(create_response.status_code, 503)
+        self.assertEqual(DuelChallenge.objects.count(), 0)
+        self.assertEqual(UserNotification.objects.filter(user=self.friend, kind=UserNotification.Kind.DUEL_CHALLENGE).count(), 0)
