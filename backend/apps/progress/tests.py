@@ -5,7 +5,9 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .models import GameRuleConfig, LessonProgress, UserGameState
+from apps.lessons.models import Lesson, Question
+
+from .models import GameRuleConfig, LessonAttempt, LessonProgress, UserGameState
 
 
 User = get_user_model()
@@ -66,3 +68,35 @@ class ProgressScoringTests(TestCase):
 
         self.assertEqual(too_much.status_code, 400)
         self.assertEqual(allowed.status_code, 200)
+
+    def test_lesson_attempt_completion_before_timer_awards_points(self):
+        lesson = Lesson.objects.create(title="Timer lesson", slug="timer-lesson", is_active=True)
+        Question.objects.create(lesson=lesson, prompt="How do you say tea?", correct_answer=["chaa"], choices=["chaa", "ja"])
+
+        start = self.client.post("/api/progress/start-lesson/", {"lesson_id": str(lesson.id)}, format="json")
+        complete = self.client.post(
+            "/api/progress/complete-lesson/",
+            {"lesson_id": str(lesson.id), "points": 55, "attempt_id": start.data["attempt_id"]},
+            format="json",
+        )
+
+        self.assertEqual(start.status_code, 201)
+        self.assertEqual(complete.status_code, 200)
+        self.assertEqual(UserGameState.objects.get(user=self.user).points, 55)
+        self.assertEqual(LessonAttempt.objects.get(id=start.data["attempt_id"]).status, LessonAttempt.Status.COMPLETED)
+
+    def test_expired_lesson_attempt_cannot_award_points(self):
+        lesson = Lesson.objects.create(title="Expired lesson", slug="expired-lesson", is_active=True)
+        attempt = LessonAttempt.objects.create(user=self.user, lesson_id=str(lesson.id), time_limit_seconds=75)
+        LessonAttempt.objects.filter(id=attempt.id).update(started_at=timezone.now() - timedelta(seconds=90))
+
+        response = self.client.post(
+            "/api/progress/complete-lesson/",
+            {"lesson_id": str(lesson.id), "points": 55, "attempt_id": attempt.id},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(response.data["timed_out"])
+        state, _ = UserGameState.objects.get_or_create(user=self.user)
+        self.assertEqual(state.points, 0)

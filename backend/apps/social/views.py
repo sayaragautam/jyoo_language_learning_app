@@ -36,6 +36,18 @@ def public_user_payload(user):
     }
 
 
+def league_for_points(points):
+    if points >= 1200:
+        return {"name": "Diamond League", "tier": "diamond", "color": "#7FE7EA"}
+    if points >= 600:
+        return {"name": "Ruby League", "tier": "ruby", "color": "#FF6B6B"}
+    if points >= 250:
+        return {"name": "Sapphire League", "tier": "sapphire", "color": "#1CB0F6"}
+    if points >= 100:
+        return {"name": "Amber League", "tier": "amber", "color": "#FFCF4F"}
+    return {"name": "Bahal League", "tier": "bahal", "color": "#58CC02"}
+
+
 def normalize_answer(value):
     return re.sub(r"\s+", " ", str(value or "").strip().casefold())
 
@@ -383,10 +395,41 @@ def respond_friend_request(request, request_id):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def leaderboard(request):
-    friend_ids = Friendship.objects.filter(user=request.user).values_list("friend_id", flat=True)
-    users = User.objects.filter(Q(id__in=friend_ids) | Q(id=request.user.id)).select_related("game_state")
-    rows = sorted([public_user_payload(user) for user in users], key=lambda row: row["points"], reverse=True)
-    return Response({"leaderboard": rows})
+    users = User.objects.filter(is_active=True).select_related("game_state")
+    rows = sorted([public_user_payload(user) for user in users], key=lambda row: (-row["points"], row["display_name"]))[:100]
+    ranked = []
+    viewer_rank = None
+    for index, row in enumerate(rows, start=1):
+        row["rank"] = index
+        row["is_viewer"] = row["id"] == request.user.id
+        row["league"] = league_for_points(row["points"])["name"]
+        if row["is_viewer"]:
+            viewer_rank = index
+        ranked.append(row)
+
+    if viewer_rank is None:
+        all_rows = sorted([public_user_payload(user) for user in users], key=lambda row: (-row["points"], row["display_name"]))
+        for index, row in enumerate(all_rows, start=1):
+            if row["id"] == request.user.id:
+                viewer_rank = index
+                row["rank"] = index
+                row["is_viewer"] = True
+                row["league"] = league_for_points(row["points"])["name"]
+                break
+    viewer_state, _ = UserGameState.objects.get_or_create(user=request.user)
+    league = league_for_points(viewer_state.points)
+    return Response(
+        {
+            "leaderboard": ranked,
+            "viewer_rank": viewer_rank,
+            "league": {
+                **league,
+                "qualifying_rank": 10,
+                "season_ends_in_days": 3,
+                "subtitle": "Top 10 qualify for the weekend tournament",
+            },
+        }
+    )
 
 
 @api_view(["GET"])

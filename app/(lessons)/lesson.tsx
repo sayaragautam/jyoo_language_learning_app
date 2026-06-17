@@ -232,6 +232,10 @@ export default function LessonScreen() {
   const [isSummaryLoading, setIsSummaryLoading] = useState(false)
   const [reviewPack, setReviewPack] = useState<AiReviewResponse | null>(null)
   const [isReviewLoading, setIsReviewLoading] = useState(false)
+  const [attemptId, setAttemptId] = useState<number | null>(null)
+  const [timeLimitSeconds, setTimeLimitSeconds] = useState(120)
+  const [timeRemaining, setTimeRemaining] = useState(120)
+  const [hasTimedOut, setHasTimedOut] = useState(false)
   const [spokenText, setSpokenText] = useState<string | null>(null)
   const [mistakeItems, setMistakeItems] = useState<Record<string, unknown>[]>([])
   const backConfirmAnim = useRef(new Animated.Value(0)).current
@@ -241,22 +245,32 @@ export default function LessonScreen() {
   const pointsAnim = useRef(new Animated.Value(0)).current;
 
   const completeLessonEverywhere = useCallback((lessonId: string, completionPoints = 50) => {
-    markLessonCompleted(lessonId)
     api
-      .completeLesson(lessonId, completionPoints)
+      .completeLesson(lessonId, completionPoints, attemptId)
       .then(({ points, streak }) => {
+        markLessonCompleted(lessonId)
         setPoints(points)
         setStreak(streak)
         if (streak > currentStreak) {
           ;(globalThis as any).showStreakMet = streak
         }
       })
-      .catch(() => {
-        // Local progress remains the source of truth while offline.
+      .catch((error) => {
+        if (String(error instanceof Error ? error.message : "").toLowerCase().includes("time")) {
+          setHasTimedOut(true)
+          return
+        }
+        if (!attemptId) {
+          markLessonCompleted(lessonId)
+        }
       })
-  }, [currentStreak, markLessonCompleted, setPoints, setStreak])
+  }, [attemptId, currentStreak, markLessonCompleted, setPoints, setStreak])
 
   const finishLesson = useCallback((finalQuestionPoints = 0) => {
+    if (hasTimedOut || timeRemaining <= 0) {
+      setHasTimedOut(true)
+      return
+    }
     const totalPoints = 50 + earnedPoints + finalQuestionPoints
     transitionAnim.setValue(1)
     slideOutAnim.setValue(0)
@@ -294,7 +308,7 @@ export default function LessonScreen() {
         })
       })
       .finally(() => setIsSummaryLoading(false))
-  }, [completeLessonEverywhere, earnedPoints, hintsUsed, id, lesson?.title, mistakeCount, pointsAnim, questionOrder.length, slideInAnim, slideOutAnim, transitionAnim])
+  }, [completeLessonEverywhere, earnedPoints, hasTimedOut, hintsUsed, id, lesson?.title, mistakeCount, pointsAnim, questionOrder.length, slideInAnim, slideOutAnim, timeRemaining, transitionAnim])
 
   const speakNewari = useCallback((text: string | string[] | undefined | null, devanagari?: string) => {
     const playable = getPlayableLessonPhrase(text, devanagari)
@@ -343,6 +357,8 @@ export default function LessonScreen() {
         }
 
         const loadedLesson = toPlayableLesson(backendLesson)
+        const attempt = await api.startLesson(String(backendLesson.id))
+        if (!isMounted) return
 
       // Generate question order based on repetition
       const generateQuestionOrder = () => {
@@ -439,6 +455,10 @@ export default function LessonScreen() {
       setEarnedPoints(0)
       setCompletionPoints(50)
       setIsLessonComplete(false)
+      setAttemptId(attempt.attempt_id)
+      setTimeLimitSeconds(attempt.time_limit_seconds)
+      setTimeRemaining(attempt.time_limit_seconds)
+      setHasTimedOut(false)
       setCompletionSummary(null)
       setReviewPack(null)
       setMistakeItems([])
@@ -467,6 +487,21 @@ export default function LessonScreen() {
       isMounted = false
     }
   }, [id])
+
+  useEffect(() => {
+    if (!lesson || isLessonComplete || hasTimedOut) return
+    const timer = setInterval(() => {
+      setTimeRemaining((value) => {
+        if (value <= 1) {
+          clearInterval(timer)
+          setHasTimedOut(true)
+          return 0
+        }
+        return value - 1
+      })
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [hasTimedOut, isLessonComplete, lesson])
 
   // Detect if this lesson has questions/answers
   const questions = useMemo(() => lesson?.question || { 1: lesson?.title }, [lesson])
@@ -768,7 +803,17 @@ export default function LessonScreen() {
       setShowBackConfirm(false)
     })
   }
+
+  const timerPercent = Math.max(0, Math.min(1, timeRemaining / Math.max(1, timeLimitSeconds)))
+  const timerMinutes = Math.floor(timeRemaining / 60)
+  const timerSeconds = String(timeRemaining % 60).padStart(2, "0")
+  const timerUrgent = timeRemaining <= 20
+
   const handleSelect = (opt: string) => {
+    if (hasTimedOut || timeRemaining <= 0) {
+      setHasTimedOut(true)
+      return
+    }
     if (localLives === 0) return // Use localLives for UI logic
 
     // Handle MCQ type questions
@@ -1355,7 +1400,7 @@ export default function LessonScreen() {
             pointerEvents="none"
           >
             <View style={{ backgroundColor: '#58cc02', borderRadius: 999, paddingHorizontal: 18, paddingVertical: 8, shadowColor: '#46a302', shadowOpacity: 0.2, shadowRadius: 10 }}>
-              <Text style={{ color: BrandColors.white, fontFamily: BrandFonts.display, fontSize: 18 }}>{pointsAmount === 5 ? '+5 pts!' : '+50 pts!'}</Text>
+              <Text style={{ color: BrandColors.white, fontFamily: BrandFonts.display, fontSize: 18 }}>{`+${pointsAmount} pts!`}</Text>
             </View>
           </Animated.View>
         )}
@@ -1534,11 +1579,94 @@ export default function LessonScreen() {
           </View>
         )}
 
+        {hasTimedOut && (
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: "rgba(23,25,43,0.82)",
+              justifyContent: "center",
+              alignItems: "center",
+              zIndex: 1200,
+              paddingHorizontal: 26,
+            }}
+          >
+            <View
+              style={{
+                width: "100%",
+                maxWidth: 340,
+                borderRadius: 24,
+                backgroundColor: BrandColors.white,
+                padding: 24,
+                alignItems: "center",
+              }}
+            >
+              <JyooMascot mood="dogged" size={78} />
+              <Text style={{ color: BrandColors.coral, fontFamily: BrandFonts.display, fontSize: 18, marginTop: 10 }}>
+                Time is up
+              </Text>
+              <Text style={{ color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 34, lineHeight: 36, textAlign: "center" }}>
+                Run the lesson again
+              </Text>
+              <Text style={{ color: "#73788A", fontFamily: BrandFonts.body, fontSize: 15, lineHeight: 21, textAlign: "center", marginTop: 8 }}>
+                Timed rounds keep the league fair. Finish before the clock to earn points.
+              </Text>
+              <Pressable
+                onPress={() => router.replace("/(tabs)")}
+                style={{
+                  height: 52,
+                  borderRadius: 18,
+                  backgroundColor: BrandColors.ink,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingHorizontal: 24,
+                  marginTop: 20,
+                }}
+              >
+                <Text style={{ color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 16 }}>Back to path</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        <View
+          style={{
+            width: "100%",
+            paddingHorizontal: 20,
+            paddingTop: 12,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+              <Ionicons name="timer" size={18} color={timerUrgent ? BrandColors.coral : BrandColors.ink} />
+              <Text style={{ color: timerUrgent ? BrandColors.coral : BrandColors.ink, fontFamily: BrandFonts.number, fontSize: 18 }}>
+                {timerMinutes}:{timerSeconds}
+              </Text>
+            </View>
+            <Text style={{ color: "#73788A", fontFamily: BrandFonts.nav, fontSize: 12 }}>
+              {currentQ + 1}/{questionOrder.length || 1}
+            </Text>
+          </View>
+          <View style={{ height: 10, borderRadius: 999, backgroundColor: "#EEF1F3", overflow: "hidden" }}>
+            <View
+              style={{
+                width: `${timerPercent * 100}%`,
+                height: "100%",
+                borderRadius: 999,
+                backgroundColor: timerUrgent ? BrandColors.coral : "#58CC02",
+              }}
+            />
+          </View>
+        </View>
+
         <View
           style={{
             width: "100%",
             alignItems: "center",
-            marginTop: 40, // Increased to give more space from the header
+            marginTop: 24,
             marginBottom: 30, // Slightly reduced to give more space to content
             paddingHorizontal: 20,
           }}

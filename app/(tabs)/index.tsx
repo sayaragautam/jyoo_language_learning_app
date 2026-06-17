@@ -67,6 +67,7 @@ export default function HomeScreen() {
   const [notifications, setNotifications] = useState<JyooNotification[]>([]);
   const [smartNotifications, setSmartNotifications] = useState<JyooNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [lastNotificationSync, setLastNotificationSync] = useState<Date | null>(null);
   const welcomeAnim = useRef(new Animated.Value(0)).current;
   const pointsAnim = useRef(new Animated.Value(0)).current;
   const entryAnim = useRef(new Animated.Value(0)).current;
@@ -147,22 +148,28 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       let isMounted = true;
-      api
-        .notifications()
-        .then((data) => {
-          if (!isMounted) return;
-          setNotifications(data.notifications || []);
-          setSmartNotifications(data.smart_notifications || []);
-          setUnreadCount(data.unread_count || 0);
-        })
-        .catch(() => {
-          if (!isMounted) return;
-          setNotifications([]);
-          setSmartNotifications([]);
-          setUnreadCount(0);
-        });
+      const loadNotifications = () => {
+        api
+          .notifications()
+          .then((data) => {
+            if (!isMounted) return;
+            setNotifications(data.notifications || []);
+            setSmartNotifications(data.smart_notifications || []);
+            setUnreadCount(data.unread_count || 0);
+            setLastNotificationSync(new Date());
+          })
+          .catch(() => {
+            if (!isMounted) return;
+            setNotifications([]);
+            setSmartNotifications([]);
+            setUnreadCount(0);
+          });
+      };
+      loadNotifications();
+      const notificationPoll = setInterval(loadNotifications, 12000);
       return () => {
         isMounted = false;
+        clearInterval(notificationPoll);
       };
     }, [])
   );
@@ -279,7 +286,10 @@ export default function HomeScreen() {
       <View style={styles.notificationPanel}>
         <View style={styles.notificationHeader}>
           <View>
-            <Text style={styles.kicker}>today</Text>
+            <View style={styles.liveRow}>
+              <View style={[styles.liveDot, unreadCount > 0 && styles.liveDotHot]} />
+              <Text style={styles.kicker}>{lastNotificationSync ? 'live now' : 'today'}</Text>
+            </View>
             <Text style={styles.notificationTitle}>Notifications</Text>
           </View>
           <Pressable style={styles.bellButton} onPress={openNotifications}>
@@ -399,6 +409,9 @@ const styles = StyleSheet.create({
   kicker: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
   notificationPanel: { marginBottom: 16, borderBottomColor: '#E8ECF1', borderBottomWidth: 1, paddingBottom: 12 },
   notificationHeader: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#58CC02' },
+  liveDotHot: { backgroundColor: BrandColors.coral },
   notificationTitle: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 26, lineHeight: 27 },
   bellButton: { minWidth: 42, height: 42, borderRadius: 21, backgroundColor: '#F0F3F5', alignItems: 'center', justifyContent: 'center' },
   bellCount: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, overflow: 'hidden', borderRadius: 9, backgroundColor: BrandColors.coral, color: BrandColors.white, fontFamily: BrandFonts.number, fontSize: 11, lineHeight: 18, textAlign: 'center' },

@@ -30,6 +30,9 @@ export type PublicJyooUser = {
   display_name: string;
   points: number;
   streak: number;
+  rank?: number;
+  is_viewer?: boolean;
+  league?: string;
 };
 
 export type FriendRequestItem = {
@@ -151,6 +154,23 @@ export type ProgressState = {
   server_local_date: string;
   server_weekday: number;
   completed_lessons: string[];
+};
+
+export type LessonAttemptStart = {
+  attempt_id: number;
+  lesson_id: string;
+  started_at: string;
+  time_limit_seconds: number;
+  expires_at: string;
+};
+
+export type LeaderboardLeague = {
+  name: string;
+  tier: string;
+  color: string;
+  qualifying_rank: number;
+  season_ends_in_days: number;
+  subtitle: string;
 };
 
 export type AiTutorPayload = {
@@ -287,10 +307,15 @@ export const api = {
     request<void>('/auth/logout/', {
       method: 'POST',
     }),
-  completeLesson: (lessonId: string, points = 50) =>
+  startLesson: (lessonId: string | number) =>
+    request<LessonAttemptStart>('/progress/start-lesson/', {
+      method: 'POST',
+      body: JSON.stringify({ lesson_id: lessonId }),
+    }),
+  completeLesson: (lessonId: string, points = 50, attemptId?: number | null) =>
     request<{ points: number; streak: number; completed_lesson: string }>('/progress/complete-lesson/', {
       method: 'POST',
-      body: JSON.stringify({ lesson_id: lessonId, points }),
+      body: JSON.stringify({ lesson_id: lessonId, points, attempt_id: attemptId }),
     }),
   progressState: () => request<ProgressState>('/progress/'),
   spendLife: () =>
@@ -333,7 +358,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ action }),
     }),
-  leaderboard: () => request<{ leaderboard: PublicJyooUser[] }>('/social/leaderboard/'),
+  leaderboard: () => request<{ leaderboard: PublicJyooUser[]; viewer_rank: number | null; league: LeaderboardLeague }>('/social/leaderboard/'),
   friendProfile: (userId: string | number) => request<{ user: PublicJyooUser & { is_self: boolean }; duels: DuelChallenge[] }>(`/social/friends/${userId}/`),
   createDuel: (opponentId: number, payload: { title?: string; prompt?: string; reward_points?: number; total_rounds?: number } = {}) =>
     request<{ duel: DuelChallenge }>('/social/friends/duels/', {

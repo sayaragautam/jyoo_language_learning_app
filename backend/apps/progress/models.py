@@ -46,3 +46,21 @@ class LessonProgress(models.Model):
 
     class Meta:
         unique_together = ("user", "lesson_id")
+
+
+class LessonAttempt(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        COMPLETED = "completed", "Completed"
+        EXPIRED = "expired", "Expired"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="lesson_attempts", on_delete=models.CASCADE)
+    lesson_id = models.CharField(max_length=64)
+    time_limit_seconds = models.PositiveSmallIntegerField(default=120)
+    points_awarded = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]

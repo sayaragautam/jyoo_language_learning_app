@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import GameRuleConfig, LessonProgress, UserGameState
+from .models import GameRuleConfig, LessonAttempt, LessonProgress, UserGameState
 
 
 @admin.register(GameRuleConfig)
@@ -35,3 +35,10 @@ class LessonProgressAdmin(admin.ModelAdmin):
     list_display = ("id", "user", "lesson_id", "is_completed", "score", "completed_at")
     search_fields = ("user__phone_number", "lesson_id")
     list_filter = ("is_completed", "completed_at")
+
+
+@admin.register(LessonAttempt)
+class LessonAttemptAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "lesson_id", "status", "time_limit_seconds", "points_awarded", "started_at", "completed_at")
+    search_fields = ("user__phone_number", "user__display_name", "lesson_id")
+    list_filter = ("status", "started_at", "completed_at")

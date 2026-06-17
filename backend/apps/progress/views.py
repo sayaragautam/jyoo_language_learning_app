@@ -5,13 +5,17 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import GameRuleConfig, LessonProgress, UserGameState
+from apps.lessons.models import Lesson
+
+from .models import GameRuleConfig, LessonAttempt, LessonProgress, UserGameState
 
 MAX_LIVES = 5
 LIFE_REFILL_SECONDS = 4 * 60 * 60
 DEFAULT_LESSON_POINTS = 50
 MAX_PRACTICE_AWARD = 100
 STREAK_GRACE_HOURS = 48
+LESSON_SECONDS_PER_QUESTION = 18
+LESSON_TIMER_GRACE_SECONDS = 5
 
 
 def active_rules():
@@ -74,6 +78,11 @@ def progress_payload(game_state, completed, rules=None):
     }
 
 
+def lesson_time_limit(lesson):
+    question_count = lesson.questions.count()
+    return max(75, min(240, question_count * LESSON_SECONDS_PER_QUESTION))
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def state(request):
@@ -88,14 +97,57 @@ def state(request):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+def start_lesson(request):
+    lesson_id = str(request.data.get("lesson_id", ""))
+    lesson = Lesson.objects.filter(id=lesson_id, is_active=True).prefetch_related("questions").first()
+    if not lesson:
+        return Response({"detail": "Lesson not found."}, status=404)
+    limit = lesson_time_limit(lesson)
+    attempt = LessonAttempt.objects.create(user=request.user, lesson_id=lesson_id, time_limit_seconds=limit)
+    return Response(
+        {
+            "attempt_id": attempt.id,
+            "lesson_id": lesson_id,
+            "started_at": attempt.started_at.isoformat(),
+            "time_limit_seconds": limit,
+            "expires_at": (attempt.started_at + timedelta(seconds=limit)).isoformat(),
+        },
+        status=201,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
 def complete_lesson(request):
     lesson_id = str(request.data.get("lesson_id", ""))
     rules = active_rules()
     points = int(request.data.get("points", rules["default_lesson_points"]))
+    attempt_id = request.data.get("attempt_id")
     if not lesson_id:
         return Response({"detail": "lesson_id is required."}, status=400)
 
     now = timezone.now()
+    attempt = None
+    if attempt_id:
+        attempt = LessonAttempt.objects.filter(id=attempt_id, user=request.user, lesson_id=lesson_id).first()
+        if not attempt:
+            return Response({"detail": "Lesson attempt not found."}, status=404)
+        if attempt.status != LessonAttempt.Status.ACTIVE:
+            return Response({"detail": "This lesson attempt is already closed."}, status=400)
+        elapsed_seconds = (now - attempt.started_at).total_seconds()
+        if elapsed_seconds > attempt.time_limit_seconds + LESSON_TIMER_GRACE_SECONDS:
+            attempt.status = LessonAttempt.Status.EXPIRED
+            attempt.completed_at = now
+            attempt.save(update_fields=["status", "completed_at"])
+            return Response(
+                {
+                    "detail": "Time is up. Restart the lesson to earn points.",
+                    "timed_out": True,
+                    "time_limit_seconds": attempt.time_limit_seconds,
+                },
+                status=400,
+            )
+
     progress, created = LessonProgress.objects.get_or_create(
         user=request.user,
         lesson_id=lesson_id,
@@ -105,6 +157,10 @@ def complete_lesson(request):
     game_state = apply_life_refill(game_state, rules)
     was_completed = progress.is_completed
     if not created and was_completed:
+        if attempt:
+            attempt.status = LessonAttempt.Status.COMPLETED
+            attempt.completed_at = now
+            attempt.save(update_fields=["status", "completed_at"])
         return Response({"points": game_state.points, "streak": game_state.streak, "completed_lesson": lesson_id})
 
     progress.is_completed = True
@@ -121,6 +177,11 @@ def complete_lesson(request):
         game_state.streak = 1
     game_state.last_completed_at = now
     game_state.save()
+    if attempt:
+        attempt.status = LessonAttempt.Status.COMPLETED
+        attempt.completed_at = now
+        attempt.points_awarded = points if created or not was_completed else 0
+        attempt.save(update_fields=["status", "completed_at", "points_awarded"])
     return Response({"points": game_state.points, "streak": game_state.streak, "completed_lesson": lesson_id})
 
 
