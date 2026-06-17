@@ -43,18 +43,54 @@ export type DuelChallenge = {
   title: string;
   prompt: string;
   reward_points: number;
-  status: 'pending' | 'active' | 'completed' | 'cancelled';
+  game_type: string;
+  total_rounds: number;
+  rounds: DuelRound[];
+  status: 'pending' | 'active' | 'completed' | 'declined' | 'cancelled';
   challenger: PublicJyooUser;
   opponent: PublicJyooUser;
   other: PublicJyooUser;
   challenger_score: number | null;
   opponent_score: number | null;
+  challenger_accuracy: number;
+  opponent_accuracy: number;
+  challenger_points_awarded: number;
+  opponent_points_awarded: number;
   viewer_score: number | null;
+  viewer_accuracy: number;
+  viewer_points_awarded: number;
+  viewer_duration_ms: number | null;
   viewer_has_played: boolean;
   both_played: boolean;
   winner_id: number | null;
+  accepted_at: string | null;
+  expires_at: string | null;
   created_at: string;
   completed_at: string | null;
+};
+
+export type DuelRound = {
+  id: string;
+  mode: 'translate' | 'meaning' | 'quiz';
+  prompt: string;
+  choices: string[];
+  hint: string;
+};
+
+export type DuelAnswer = {
+  round_id: string;
+  answer: string;
+};
+
+export type JyooNotification = {
+  id: number | string;
+  kind: string;
+  title: string;
+  body: string;
+  metadata: Record<string, unknown>;
+  is_read: boolean;
+  created_at: string;
+  actor: PublicJyooUser | null;
 };
 
 export type BackendQuestion = {
@@ -299,15 +335,31 @@ export const api = {
     }),
   leaderboard: () => request<{ leaderboard: PublicJyooUser[] }>('/social/leaderboard/'),
   friendProfile: (userId: string | number) => request<{ user: PublicJyooUser & { is_self: boolean }; duels: DuelChallenge[] }>(`/social/friends/${userId}/`),
-  createDuel: (opponentId: number, payload: { title?: string; prompt?: string; reward_points?: number } = {}) =>
+  createDuel: (opponentId: number, payload: { title?: string; prompt?: string; reward_points?: number; total_rounds?: number } = {}) =>
     request<{ duel: DuelChallenge }>('/social/friends/duels/', {
       method: 'POST',
       body: JSON.stringify({ opponent_id: opponentId, ...payload }),
     }),
-  submitDuelScore: (duelId: number, score: number) =>
-    request<{ duel: DuelChallenge; awarded: number }>(`/social/friends/duels/${duelId}/score/`, {
+  respondDuel: (duelId: number, action: 'accept' | 'decline') =>
+    request<{ duel: DuelChallenge }>(`/social/friends/duels/${duelId}/respond/`, {
       method: 'POST',
-      body: JSON.stringify({ score }),
+      body: JSON.stringify({ action }),
+    }),
+  submitDuelAnswers: (duelId: number, answers: DuelAnswer[], durationMs: number) =>
+    request<{ duel: DuelChallenge; awarded: number }>(`/social/friends/duels/${duelId}/answers/`, {
+      method: 'POST',
+      body: JSON.stringify({ answers, duration_ms: durationMs }),
+    }),
+  notifications: () =>
+    request<{
+      notifications: JyooNotification[];
+      smart_notifications: JyooNotification[];
+      unread_count: number;
+      pending_duels: number;
+    }>('/social/notifications/'),
+  markNotificationsRead: () =>
+    request<{ ok: boolean }>('/social/notifications/read/', {
+      method: 'POST',
     }),
   lessons: () => request<{ lessons: BackendLesson[] }>('/lessons/'),
   practiceGames: () => request<{ practice_games: PracticeGame[] }>('/lessons/practice-games/'),

@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '../../components/BackButton';
 import { JyooMascot } from '../../components/JyooMascot';
@@ -15,6 +15,9 @@ export default function FriendProfileScreen() {
   const [duels, setDuels] = useState<DuelChallenge[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [activeDuel, setActiveDuel] = useState<DuelChallenge | null>(null);
+  const [duelAnswers, setDuelAnswers] = useState<Record<string, string>>({});
+  const [startedAt, setStartedAt] = useState(0);
 
   const loadProfile = useCallback(() => {
     if (!id) return;
@@ -37,12 +40,13 @@ export default function FriendProfileScreen() {
     setLoading(true);
     try {
       const response = await api.createDuel(friend.id, {
-        title: 'Rooftop Rush',
-        prompt: 'A quick score duel for today’s sharpest phrase memory.',
-        reward_points: 35,
+        title: 'Rooftop Word Rush',
+        prompt: 'Same real questions for both friends. Accuracy wins.',
+        reward_points: 40,
+        total_rounds: 7,
       });
       setDuels((items) => [response.duel, ...items]);
-      toast.show('Duel started.', 'success');
+      toast.show('Duel request sent.', 'success');
     } catch (caught) {
       toast.show(caught instanceof Error ? caught.message : 'Could not start duel.', 'error');
     } finally {
@@ -50,15 +54,45 @@ export default function FriendProfileScreen() {
     }
   };
 
-  const playDuel = async (duel: DuelChallenge) => {
+  const respondDuel = async (duel: DuelChallenge, action: 'accept' | 'decline') => {
     setLoading(true);
     try {
-      const score = Math.floor(65 + Math.random() * 36);
-      const response = await api.submitDuelScore(duel.id, score);
+      const response = await api.respondDuel(duel.id, action);
       setDuels((items) => items.map((item) => (item.id === duel.id ? response.duel : item)));
-      toast.show(response.awarded ? `Win confirmed. +${response.awarded} points.` : `Score submitted: ${score}.`, 'success');
+      if (action === 'accept') openDuel(response.duel);
+      else toast.show('Duel declined.', 'success');
     } catch (caught) {
-      toast.show(caught instanceof Error ? caught.message : 'Could not submit score.', 'error');
+      toast.show(caught instanceof Error ? caught.message : 'Could not update duel.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openDuel = (duel: DuelChallenge) => {
+    if (duel.status !== 'active') {
+      toast.show(duel.status === 'pending' ? 'Waiting for acceptance.' : 'This duel is not playable.', 'error');
+      return;
+    }
+    setActiveDuel(duel);
+    setDuelAnswers({});
+    setStartedAt(Date.now());
+  };
+
+  const submitDuel = async () => {
+    if (!activeDuel) return;
+    if (Object.keys(duelAnswers).length < activeDuel.rounds.length) {
+      toast.show('Answer every round first.', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      const answers = activeDuel.rounds.map((round) => ({ round_id: round.id, answer: duelAnswers[round.id] }));
+      const response = await api.submitDuelAnswers(activeDuel.id, answers, Date.now() - startedAt);
+      setDuels((items) => items.map((item) => (item.id === activeDuel.id ? response.duel : item)));
+      setActiveDuel(null);
+      toast.show(response.duel.status === 'completed' ? `Duel complete. +${response.awarded} points.` : 'Answers locked. Waiting for your friend.', 'success');
+    } catch (caught) {
+      toast.show(caught instanceof Error ? caught.message : 'Could not submit duel.', 'error');
     } finally {
       setLoading(false);
     }
@@ -98,12 +132,23 @@ export default function FriendProfileScreen() {
                     <Text style={styles.duelMeta}>+{duel.reward_points} · {duel.status}</Text>
                     <Text style={styles.duelScore}>{duel.challenger_score ?? '-'} / {duel.opponent_score ?? '-'}</Text>
                   </View>
-                  {duel.viewer_has_played ? (
+                  {duel.status === 'pending' && duel.opponent.id !== duel.other.id ? (
+                    <View style={styles.duelActions}>
+                      <Pressable style={styles.acceptTiny} onPress={() => respondDuel(duel, 'accept')} disabled={loading}>
+                        <Text style={styles.acceptTinyText}>Accept</Text>
+                      </Pressable>
+                      <Pressable style={styles.declineTiny} onPress={() => respondDuel(duel, 'decline')} disabled={loading}>
+                        <Text style={styles.declineTinyText}>No</Text>
+                      </Pressable>
+                    </View>
+                  ) : duel.viewer_has_played ? (
                     <Text style={styles.duelState}>{duel.status === 'completed' ? (duel.winner_id ? 'done' : 'draw') : 'wait'}</Text>
-                  ) : (
-                    <Pressable style={styles.playButton} onPress={() => playDuel(duel)} disabled={loading}>
+                  ) : duel.status === 'active' ? (
+                    <Pressable style={styles.playButton} onPress={() => openDuel(duel)} disabled={loading}>
                       <Text style={styles.playText}>Play</Text>
                     </Pressable>
+                  ) : (
+                    <Text style={styles.duelState}>sent</Text>
                   )}
                 </View>
               ))
@@ -111,6 +156,30 @@ export default function FriendProfileScreen() {
           </View>
         </>
       )}
+      <Modal visible={!!activeDuel} animationType="slide" onRequestClose={() => setActiveDuel(null)}>
+        <ScrollView style={styles.modalScreen} contentContainerStyle={styles.modalContent}>
+          <BackButton onPress={() => setActiveDuel(null)} />
+          <Text style={styles.modalTitle}>{activeDuel?.title}</Text>
+          <Text style={styles.modalText}>{activeDuel?.prompt}</Text>
+          {activeDuel?.rounds.map((round, index) => (
+            <View key={round.id} style={styles.roundCard}>
+              <Text style={styles.roundNumber}>Round {index + 1}</Text>
+              <Text style={styles.roundPrompt}>{round.prompt}</Text>
+              {round.choices.map((choice) => {
+                const selected = duelAnswers[round.id] === choice;
+                return (
+                  <Pressable key={choice} style={[styles.choice, selected && styles.choiceSelected]} onPress={() => setDuelAnswers((current) => ({ ...current, [round.id]: choice }))}>
+                    <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{choice}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+          <Pressable style={styles.submit} onPress={submitDuel} disabled={loading}>
+            <Text style={styles.submitText}>{loading ? 'Submitting...' : 'Lock answers'}</Text>
+          </Pressable>
+        </ScrollView>
+      </Modal>
     </View>
   );
 }
@@ -148,4 +217,22 @@ const styles = StyleSheet.create({
   duelState: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 13, textTransform: 'uppercase' },
   playButton: { borderRadius: 17, backgroundColor: BrandColors.ink, paddingHorizontal: 14, paddingVertical: 10 },
   playText: { color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 14 },
+  duelActions: { gap: 6 },
+  acceptTiny: { borderRadius: 15, backgroundColor: '#58CC02', paddingHorizontal: 10, paddingVertical: 8 },
+  acceptTinyText: { color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 12 },
+  declineTiny: { borderRadius: 15, backgroundColor: '#EEF1F3', paddingHorizontal: 10, paddingVertical: 8 },
+  declineTinyText: { color: BrandColors.ink, fontFamily: BrandFonts.button, fontSize: 12 },
+  modalScreen: { flex: 1, backgroundColor: BrandColors.white },
+  modalContent: { padding: 24, paddingBottom: 34 },
+  modalTitle: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 36, lineHeight: 38, marginTop: 24 },
+  modalText: { color: '#73788A', fontFamily: BrandFonts.body, fontSize: 15, lineHeight: 22, marginTop: 6, marginBottom: 18 },
+  roundCard: { marginBottom: 14, borderRadius: 24, backgroundColor: '#F6F8FA', padding: 16 },
+  roundNumber: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
+  roundPrompt: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 23, lineHeight: 25, marginVertical: 8 },
+  choice: { minHeight: 46, borderRadius: 16, backgroundColor: BrandColors.white, justifyContent: 'center', paddingHorizontal: 14, marginTop: 8 },
+  choiceSelected: { backgroundColor: BrandColors.ink },
+  choiceText: { color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 15 },
+  choiceTextSelected: { color: BrandColors.white },
+  submit: { height: 56, borderRadius: 20, backgroundColor: BrandColors.yellow, alignItems: 'center', justifyContent: 'center' },
+  submitText: { color: BrandColors.ink, fontFamily: BrandFonts.button, fontSize: 17 },
 });

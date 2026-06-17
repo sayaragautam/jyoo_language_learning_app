@@ -4,11 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { BrandColors, BrandFonts } from '../constants/Brand';
 
-export function BackButton({ label = 'Back', style }: { label?: string; style?: ViewStyle }) {
+export function BackButton({ label = 'Back', onPress, style }: { label?: string; onPress?: () => void; style?: ViewStyle }) {
   const router = useRouter();
 
   return (
-    <Pressable onPress={() => router.back()} style={[styles.button, style]}>
+    <Pressable onPress={onPress || (() => router.back())} style={[styles.button, style]}>
       <Ionicons name="chevron-back" size={18} color={BrandColors.ink} />
       <Text style={styles.text}>{label}</Text>
     </Pressable>

@@ -45,6 +45,7 @@ class DuelChallenge(models.Model):
         PENDING = "pending", "Pending"
         ACTIVE = "active", "Active"
         COMPLETED = "completed", "Completed"
+        DECLINED = "declined", "Declined"
         CANCELLED = "cancelled", "Cancelled"
 
     challenger = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="sent_duels", on_delete=models.CASCADE)
@@ -52,10 +53,24 @@ class DuelChallenge(models.Model):
     title = models.CharField(max_length=120, default="Bahal Blitz")
     prompt = models.CharField(max_length=220, default="Score more practice matches before the timer mood fades.")
     reward_points = models.PositiveIntegerField(default=25)
+    game_type = models.CharField(max_length=32, default="word_rush")
+    total_rounds = models.PositiveSmallIntegerField(default=7)
+    round_payload = models.JSONField(default=list, blank=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     challenger_score = models.PositiveSmallIntegerField(null=True, blank=True)
     opponent_score = models.PositiveSmallIntegerField(null=True, blank=True)
+    challenger_accuracy = models.PositiveSmallIntegerField(default=0)
+    opponent_accuracy = models.PositiveSmallIntegerField(default=0)
+    challenger_duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    opponent_duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    challenger_answers = models.JSONField(default=list, blank=True)
+    opponent_answers = models.JSONField(default=list, blank=True)
+    challenger_points_awarded = models.PositiveSmallIntegerField(default=0)
+    opponent_points_awarded = models.PositiveSmallIntegerField(default=0)
     winner = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="won_duels", null=True, blank=True, on_delete=models.SET_NULL)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    declined_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
@@ -67,3 +82,27 @@ class DuelChallenge(models.Model):
 
     def __str__(self) -> str:
         return f"{self.challenger} vs {self.opponent} ({self.status})"
+
+
+class UserNotification(models.Model):
+    class Kind(models.TextChoices):
+        DUEL_CHALLENGE = "duel_challenge", "Duel challenge"
+        DUEL_ACCEPTED = "duel_accepted", "Duel accepted"
+        DUEL_COMPLETED = "duel_completed", "Duel completed"
+        FRIEND_ACCEPTED = "friend_accepted", "Friend accepted"
+        SYSTEM = "system", "System"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="notifications", on_delete=models.CASCADE)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="triggered_notifications", null=True, blank=True, on_delete=models.SET_NULL)
+    kind = models.CharField(max_length=32, choices=Kind.choices, default=Kind.SYSTEM)
+    title = models.CharField(max_length=120)
+    body = models.CharField(max_length=240)
+    metadata = models.JSONField(default=dict, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.user}: {self.title}"

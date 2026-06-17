@@ -7,7 +7,7 @@ import { JyooMascot, JyooMood } from '../../components/JyooMascot';
 import { RewardLottie } from '../../components/RewardLottie';
 import { BrandColors, BrandFonts } from '../../constants/Brand';
 import { useCompletedLessons } from '../../hooks/useCompletedLessons';
-import { api, BackendLesson } from '../../lib/api';
+import { api, BackendLesson, JyooNotification } from '../../lib/api';
 import fireAnimation from '../../assets/media/Fire.lottie';
 
 const nodeImages = {
@@ -64,6 +64,9 @@ export default function HomeScreen() {
   const [pointsValue, setPointsValue] = useState(0);
   const [showStreakMet, setShowStreakMet] = useState(false);
   const [streakValue, setStreakValue] = useState(0);
+  const [notifications, setNotifications] = useState<JyooNotification[]>([]);
+  const [smartNotifications, setSmartNotifications] = useState<JyooNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const welcomeAnim = useRef(new Animated.Value(0)).current;
   const pointsAnim = useRef(new Animated.Value(0)).current;
   const entryAnim = useRef(new Animated.Value(0)).current;
@@ -141,6 +144,29 @@ export default function HomeScreen() {
     }, [showStreakOverlay])
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true;
+      api
+        .notifications()
+        .then((data) => {
+          if (!isMounted) return;
+          setNotifications(data.notifications || []);
+          setSmartNotifications(data.smart_notifications || []);
+          setUnreadCount(data.unread_count || 0);
+        })
+        .catch(() => {
+          if (!isMounted) return;
+          setNotifications([]);
+          setSmartNotifications([]);
+          setUnreadCount(0);
+        });
+      return () => {
+        isMounted = false;
+      };
+    }, [])
+  );
+
   useEffect(() => {
     return () => {
       if (streakHideTimer.current) {
@@ -207,6 +233,13 @@ export default function HomeScreen() {
     router.push({ pathname: '/(lessons)/lesson', params: { id: lessonId } });
   };
 
+  const openNotifications = () => {
+    if (unreadCount > 0) {
+      api.markNotificationsRead().catch(() => {});
+      setUnreadCount(0);
+    }
+  };
+
   const sectionPathItems = useCallback((section: LessonSection, sectionIndex: number): PathItem[] => {
     return section.lessons.flatMap((lesson, lessonIndex) => {
       const items: PathItem[] = [{ type: 'lesson', lesson, lessonIndex }];
@@ -242,6 +275,35 @@ export default function HomeScreen() {
 
       {isLoadingLessons && <Text style={styles.statusText}>Loading lessons...</Text>}
       {lessonError && <Text style={styles.errorCopy}>{lessonError}</Text>}
+
+      <View style={styles.notificationPanel}>
+        <View style={styles.notificationHeader}>
+          <View>
+            <Text style={styles.kicker}>today</Text>
+            <Text style={styles.notificationTitle}>Notifications</Text>
+          </View>
+          <Pressable style={styles.bellButton} onPress={openNotifications}>
+            <Ionicons name={unreadCount > 0 ? 'notifications' : 'notifications-outline'} size={20} color={BrandColors.ink} />
+            {unreadCount > 0 && <Text style={styles.bellCount}>{unreadCount}</Text>}
+          </Pressable>
+        </View>
+        {[...notifications.slice(0, 3), ...smartNotifications.slice(0, Math.max(0, 3 - notifications.length))].map((item) => (
+          <Pressable
+            key={String(item.id)}
+            style={styles.notificationRow}
+            onPress={() => {
+              openNotifications();
+              if (item.metadata?.duel_id) router.push('/friends');
+            }}
+          >
+            <View style={[styles.notificationDot, !item.is_read && styles.notificationDotUnread]} />
+            <View style={styles.notificationCopy}>
+              <Text style={styles.notificationItemTitle}>{item.title}</Text>
+              <Text style={styles.notificationBody} numberOfLines={2}>{item.body}</Text>
+            </View>
+          </Pressable>
+        ))}
+      </View>
 
       {sections.map((section, sectionIndex) => {
         const completeInSection = section.lessons.filter((lesson) => isLessonCompleted(lesson.id)).length;
@@ -334,6 +396,18 @@ const styles = StyleSheet.create({
   darkToastText: { overflow: 'hidden', borderRadius: 999, backgroundColor: BrandColors.ink, color: BrandColors.white, fontFamily: BrandFonts.nav, fontSize: 14, paddingHorizontal: 14, paddingVertical: 8 },
   statusText: { color: '#8a8e9d', fontFamily: BrandFonts.nav, fontSize: 13, marginBottom: 14, textAlign: 'center' },
   errorCopy: { color: BrandColors.coral, fontFamily: BrandFonts.body, fontSize: 13, marginBottom: 14, textAlign: 'center' },
+  kicker: { color: BrandColors.coral, fontFamily: BrandFonts.nav, fontSize: 12, textTransform: 'uppercase' },
+  notificationPanel: { marginBottom: 16, borderBottomColor: '#E8ECF1', borderBottomWidth: 1, paddingBottom: 12 },
+  notificationHeader: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  notificationTitle: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 26, lineHeight: 27 },
+  bellButton: { minWidth: 42, height: 42, borderRadius: 21, backgroundColor: '#F0F3F5', alignItems: 'center', justifyContent: 'center' },
+  bellCount: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, overflow: 'hidden', borderRadius: 9, backgroundColor: BrandColors.coral, color: BrandColors.white, fontFamily: BrandFonts.number, fontSize: 11, lineHeight: 18, textAlign: 'center' },
+  notificationRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  notificationDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#D8DEE6' },
+  notificationDotUnread: { backgroundColor: BrandColors.coral },
+  notificationCopy: { flex: 1 },
+  notificationItemTitle: { color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 15 },
+  notificationBody: { color: '#73788A', fontFamily: BrandFonts.body, fontSize: 13, lineHeight: 18, marginTop: 1 },
   section: { marginTop: 10 },
   sectionHeader: {
     minHeight: 74,
