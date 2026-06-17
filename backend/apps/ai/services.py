@@ -15,18 +15,55 @@ class GeminiUnavailable(Exception):
 
 
 APPROVED_CHAT_PHRASES = {
-    "sorry": "chya ma",
-    "thank you": "lasakusa",
-    "thanks": "lasakusa",
-    "please": "binti",
-    "stop": "ase",
+    "again": "puna",
+    "big": "thulo",
+    "carefully": "ramro",
+    "cheap": "sasto",
+    "come": "wa",
+    "delicious": "mitho",
+    "eat": "na",
+    "expensive": "maha",
+    "father": "baa",
+    "fire": "mim",
+    "give": "biu",
+    "go": "ya",
     "good morning": "subhay",
     "hello": "subhay",
-    "yes": "kha",
+    "here": "thwo",
+    "home": "chhen",
+    "how much": "guli",
+    "i": "ji",
+    "i am learning nepalbhasa": "ji Nepalbhasa sikay",
+    "i learn nepalbhasa": "ji Nepalbhasa sikay",
+    "learn": "sikay",
+    "left": "dabu",
+    "listen": "nya",
+    "mother": "maa",
+    "nearby": "neta",
+    "nepalbhasa": "Nepalbhasa",
     "no": "makhu",
     "okay": "jyu",
-    "i": "ji",
-    "nepalbhasa": "Nepalbhasa",
+    "one": "chha",
+    "pack": "lapte",
+    "please": "binti",
+    "remember": "samjhay",
+    "rice": "ja",
+    "right": "jwa",
+    "say": "dha",
+    "see you": "yana",
+    "sorry": "chya ma",
+    "small": "chhota",
+    "stop": "ase",
+    "tea": "chaa",
+    "temple": "dega",
+    "temple nearby": "dega neta",
+    "thank you": "lasakusa",
+    "thank you see you": "subhay yana",
+    "thanks": "lasakusa",
+    "this": "thwo",
+    "welcome": "subhay",
+    "where": "gana",
+    "yes": "kha",
 }
 
 
@@ -129,6 +166,7 @@ def _phrase_label(english: str) -> str:
 def local_chat(payload: dict[str, Any]) -> dict[str, str]:
     message = _normalize_lookup(payload.get("message"))
     phrasebook = _allowed_chat_phrases(payload)
+    available_phrases = list(dict.fromkeys(phrasebook.values()))
 
     direct_question = any(
         trigger in message
@@ -143,32 +181,65 @@ def local_chat(payload: dict[str, Any]) -> dict[str, str]:
                 "next_prompt": "Want to say it twice?",
             }
 
+    if any(word in message for word in ("talk", "chat", "conversation", "naturally", "natural")):
+        practice = next((phrase for phrase in ("subhay", "ji", "Nepalbhasa") if phrase in available_phrases), "")
+        return {
+            "reply": "Yes. Tell me what happened today, and I will turn pieces of it into beginner Nepalbhasa.",
+            "practice": practice,
+            "next_prompt": "What did your day look like?",
+        }
+
     if "greeting" in message and "subhay" in phrasebook.values():
         return {
-            "reply": "For a tiny greeting, try 'subhay'.",
+            "reply": "A friendly greeting is 'subhay'. Use it like a warm hello or morning opener.",
             "practice": "subhay",
-            "next_prompt": "Want a quick greeting drill?",
+            "next_prompt": "Want a tiny greeting roleplay?",
         }
 
-    if "quiz" in message:
+    if "quiz" in message or "test" in message:
+        practice = available_phrases[0] if available_phrases else ""
         return {
-            "reply": "Quick quiz: which approved phrase matches your prompt?",
-            "practice": "",
-            "next_prompt": "Ask me for one phrase if you get stuck.",
-        }
-
-    if "drill" in message:
-        practice = next(iter(dict.fromkeys(phrasebook.values())), "")
-        return {
-            "reply": "Tiny drill: listen once, say it twice, then use it in a small sentence.",
+            "reply": "Quick quiz: I give English, you answer in Nepalbhasa. Start with: how do you say thank you?",
             "practice": practice,
-            "next_prompt": "Want another phrase after that?",
+            "next_prompt": "Reply with the phrase.",
+        }
+
+    if "drill" in message or "practice" in message:
+        practice = next((phrase for phrase in ("lasakusa", "chya ma", "binti", "chaa") if phrase in available_phrases), "")
+        return {
+            "reply": "Tiny drill: hear it, say it twice, then use it in one real sentence.",
+            "practice": practice,
+            "next_prompt": "Want a harder follow-up?",
+        }
+
+    if any(word in message for word in ("market", "tea", "price", "buy", "shop")):
+        practice = next((phrase for phrase in ("chaa", "guli", "biu", "maha") if phrase in available_phrases), "")
+        return {
+            "reply": "Market mode: use short phrases first. Ask price, point to this, then ask for tea.",
+            "practice": practice,
+            "next_prompt": "Should we roleplay a tea order?",
+        }
+
+    if any(word in message for word in ("sad", "tired", "bored", "hard", "confused", "stuck")):
+        practice = next((phrase for phrase in ("ramro", "puna", "jyu") if phrase in available_phrases), "")
+        return {
+            "reply": "That is normal. We can slow down: one phrase, one sound, one small win.",
+            "practice": practice,
+            "next_prompt": "What felt hardest?",
+        }
+
+    if message:
+        practice = next((phrase for phrase in ("lasakusa", "subhay", "jyu") if phrase in available_phrases), "")
+        return {
+            "reply": "I am with you. Say it in your own words, and I will shape it into simple practice.",
+            "practice": practice,
+            "next_prompt": "Do you want translation, roleplay, quiz, or correction?",
         }
 
     return {
-        "reply": "Ask for one approved phrase, like sorry, thank you, please, or stop.",
+        "reply": "I am here. Ask me anything about practice, pronunciation, phrases, or a tiny roleplay.",
         "practice": "",
-        "next_prompt": "Which phrase do you want?",
+        "next_prompt": "What should we practice first?",
     }
 
 

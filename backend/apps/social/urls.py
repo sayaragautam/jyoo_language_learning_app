@@ -7,6 +7,8 @@ urlpatterns = [
     path("friends/search/", views.search_friend),
     path("friends/requests/", views.friend_requests),
     path("friends/requests/<int:request_id>/respond/", views.respond_friend_request),
+    path("friends/duels/", views.create_duel),
+    path("friends/duels/<int:duel_id>/score/", views.submit_duel_score),
     path("friends/<int:user_id>/", views.friend_profile),
     path("leaderboard/", views.leaderboard),
 ]

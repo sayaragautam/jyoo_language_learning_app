@@ -41,7 +41,7 @@ class ChatRequestSerializer(serializers.Serializer):
     known_words = serializers.ListField(
         child=serializers.CharField(max_length=80),
         required=False,
-        max_length=20,
+        max_length=80,
     )
 
 

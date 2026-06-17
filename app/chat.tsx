@@ -17,19 +17,52 @@ type Message = {
   practice?: string;
 };
 
-const STARTERS = ['Teach me a greeting', 'Quiz me on thank you', 'How do I say sorry?', 'Give me a 30 sec drill'];
+const STARTERS = ['Let us talk naturally', 'Teach me market phrases', 'Quiz my weak words', 'Give me a 30 sec drill'];
 const KNOWN_PHRASES = [
-  { phrase: 'lasakusa', devanagari: 'लसकुसा' },
-  { phrase: 'chya ma', devanagari: 'छ्य मा' },
   { phrase: 'ase', devanagari: 'असे' },
+  { phrase: 'baa', devanagari: 'बा' },
+  { phrase: 'binti', devanagari: 'बिन्ती' },
+  { phrase: 'biu', devanagari: 'बिउ' },
+  { phrase: 'chaa', devanagari: 'चा' },
+  { phrase: 'chha', devanagari: 'छ' },
+  { phrase: 'chhen', devanagari: 'छें' },
+  { phrase: 'chhota', devanagari: 'छोटा' },
+  { phrase: 'chya ma', devanagari: 'छ्य मा' },
+  { phrase: 'dabu', devanagari: 'दाबु' },
+  { phrase: 'dega', devanagari: 'देग' },
+  { phrase: 'dega neta', devanagari: 'देग नेता' },
+  { phrase: 'dha', devanagari: 'धा' },
+  { phrase: 'gana', devanagari: 'गन' },
+  { phrase: 'guli', devanagari: 'गुलि' },
+  { phrase: 'ja', devanagari: 'जा' },
+  { phrase: 'ji', devanagari: 'जि' },
+  { phrase: 'ji Nepalbhasa sikay', devanagari: 'जि नेपालभाषा सिकय' },
+  { phrase: 'jwa', devanagari: 'ज्व' },
+  { phrase: 'jyu', devanagari: 'ज्यु' },
+  { phrase: 'kha', devanagari: 'ख' },
+  { phrase: 'lapte', devanagari: 'लप्ते' },
+  { phrase: 'lasakusa', devanagari: 'लसकुसा' },
+  { phrase: 'maa', devanagari: 'मा' },
+  { phrase: 'maha', devanagari: 'मह' },
+  { phrase: 'makhu', devanagari: 'मखु' },
+  { phrase: 'mim', devanagari: 'मिम' },
+  { phrase: 'mitho', devanagari: 'मिठो' },
+  { phrase: 'na', devanagari: 'न' },
+  { phrase: 'Nepalbhasa', devanagari: 'नेपालभाषा' },
+  { phrase: 'neta', devanagari: 'नेता' },
+  { phrase: 'nya', devanagari: 'न्य' },
+  { phrase: 'puna', devanagari: 'पुना' },
+  { phrase: 'ramro', devanagari: 'राम्रो' },
+  { phrase: 'samjhay', devanagari: 'सम्झय' },
+  { phrase: 'sasto', devanagari: 'सस्तो' },
+  { phrase: 'sikay', devanagari: 'सिकय' },
   { phrase: 'subhay', devanagari: 'सुभाय' },
   { phrase: 'subhay yana', devanagari: 'सुभाय याना' },
-  { phrase: 'ji', devanagari: 'जि' },
-  { phrase: 'Nepalbhasa', devanagari: 'नेपालभाषा' },
-  { phrase: 'binti', devanagari: 'बिन्ती' },
-  { phrase: 'kha', devanagari: 'ख' },
-  { phrase: 'makhu', devanagari: 'मखु' },
-  { phrase: 'jyu', devanagari: 'ज्यु' },
+  { phrase: 'thulo', devanagari: 'थुलो' },
+  { phrase: 'thwo', devanagari: 'थ्वो' },
+  { phrase: 'wa', devanagari: 'वा' },
+  { phrase: 'ya', devanagari: 'या' },
+  { phrase: 'yana', devanagari: 'याना' },
 ];
 const KNOWN_WORDS = KNOWN_PHRASES.map((item) => item.phrase);
 
@@ -64,7 +97,7 @@ export default function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'jyoo',
-      text: 'I can practice Newari with you in tiny rounds. Ask for phrases, drills, or a quick quiz.',
+      text: 'Talk to me naturally. I can chat, explain, quiz, or turn your day into tiny Nepalbhasa practice.',
     },
   ]);
   const [text, setText] = useState('');
@@ -96,7 +129,7 @@ export default function ChatScreen() {
         ...items,
         {
           role: 'jyoo',
-          text: 'Let us keep it tiny. Ask for one approved phrase, like sorry or thank you.',
+          text: 'I lost the thread for a second. Ask again, or tell me what you want to practice.',
         },
       ]);
     } finally {
@@ -152,7 +185,7 @@ export default function ChatScreen() {
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder="Ask Jyoo for a phrase or drill"
+          placeholder="Chat, ask, translate, or practice"
           placeholderTextColor="#8a8fa3"
           style={styles.input}
           returnKeyType="send"

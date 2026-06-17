@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from apps.auths.services import normalize_phone
 from apps.progress.models import UserGameState
 
-from .models import FriendRequest, Friendship
+from .models import DuelChallenge, FriendRequest, Friendship
 
 User = get_user_model()
 
@@ -21,6 +21,31 @@ def public_user_payload(user):
         "display_name": user.display_name or "Jyoo learner",
         "points": state.points,
         "streak": state.streak,
+    }
+
+
+def duel_payload(duel, viewer):
+    challenger_done = duel.challenger_score is not None
+    opponent_done = duel.opponent_score is not None
+    viewer_score = duel.challenger_score if duel.challenger_id == viewer.id else duel.opponent_score
+    other = duel.opponent if duel.challenger_id == viewer.id else duel.challenger
+    return {
+        "id": duel.id,
+        "title": duel.title,
+        "prompt": duel.prompt,
+        "reward_points": duel.reward_points,
+        "status": duel.status,
+        "challenger": public_user_payload(duel.challenger),
+        "opponent": public_user_payload(duel.opponent),
+        "other": public_user_payload(other),
+        "challenger_score": duel.challenger_score,
+        "opponent_score": duel.opponent_score,
+        "viewer_score": viewer_score,
+        "viewer_has_played": viewer_score is not None,
+        "both_played": challenger_done and opponent_done,
+        "winner_id": duel.winner_id,
+        "created_at": duel.created_at,
+        "completed_at": duel.completed_at,
     }
 
 
@@ -37,6 +62,12 @@ def friends(request):
     outgoing = FriendRequest.objects.filter(requester=request.user, status=FriendRequest.Status.PENDING).select_related("receiver")
     return Response({
         "friends": friend_payload,
+        "duels": [
+            duel_payload(row, request.user)
+            for row in DuelChallenge.objects.filter(Q(challenger=request.user) | Q(opponent=request.user))
+            .select_related("challenger", "opponent", "winner", "challenger__game_state", "opponent__game_state")
+            .order_by("-created_at")[:12]
+        ],
         "incoming_requests": [
             {"id": row.id, "user": public_user_payload(row.requester), "created_at": row.created_at}
             for row in incoming
@@ -159,4 +190,83 @@ def friend_profile(request, user_id):
         return Response({"detail": "You can only view accepted friends."}, status=403)
     payload = public_user_payload(user)
     payload["is_self"] = user == request.user
-    return Response({"user": payload})
+    duels = DuelChallenge.objects.filter(
+        Q(challenger=request.user, opponent=user) | Q(challenger=user, opponent=request.user)
+    ).select_related("challenger", "opponent", "winner", "challenger__game_state", "opponent__game_state")[:8]
+    return Response({"user": payload, "duels": [duel_payload(row, request.user) for row in duels]})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def create_duel(request):
+    opponent_id = request.data.get("opponent_id")
+    opponent = User.objects.filter(id=opponent_id).first()
+    if not opponent:
+        return Response({"detail": "Jyoo learner not found."}, status=404)
+    if opponent == request.user:
+        return Response({"detail": "You cannot duel yourself."}, status=400)
+    if not friendship_exists(request.user, opponent):
+        return Response({"detail": "Duels are only for accepted friends."}, status=403)
+
+    active_count = DuelChallenge.objects.filter(
+        Q(challenger=request.user, opponent=opponent) | Q(challenger=opponent, opponent=request.user),
+        status__in=[DuelChallenge.Status.PENDING, DuelChallenge.Status.ACTIVE],
+    ).count()
+    if active_count >= 3:
+        return Response({"detail": "Clear one active duel before starting another."}, status=400)
+
+    title = str(request.data.get("title") or "Bahal Blitz")[:120]
+    prompt = str(request.data.get("prompt") or "Five fast matches. Highest score takes the courtyard crown.")[:220]
+    reward_points = int(request.data.get("reward_points") or 25)
+    reward_points = max(5, min(75, reward_points))
+    duel = DuelChallenge.objects.create(
+        challenger=request.user,
+        opponent=opponent,
+        title=title,
+        prompt=prompt,
+        reward_points=reward_points,
+        status=DuelChallenge.Status.ACTIVE,
+    )
+    return Response({"duel": duel_payload(duel, request.user)}, status=201)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def submit_duel_score(request, duel_id):
+    duel = DuelChallenge.objects.filter(id=duel_id).select_related("challenger", "opponent", "winner").first()
+    if not duel:
+        return Response({"detail": "Duel not found."}, status=404)
+    if request.user not in [duel.challenger, duel.opponent]:
+        return Response({"detail": "This is not your duel."}, status=403)
+    if duel.status == DuelChallenge.Status.COMPLETED:
+        return Response({"detail": "This duel is already complete.", "duel": duel_payload(duel, request.user)}, status=400)
+
+    score = int(request.data.get("score", 0))
+    score = max(0, min(100, score))
+    if request.user == duel.challenger:
+        if duel.challenger_score is not None:
+            return Response({"detail": "You already submitted this duel.", "duel": duel_payload(duel, request.user)}, status=400)
+        duel.challenger_score = score
+    else:
+        if duel.opponent_score is not None:
+            return Response({"detail": "You already submitted this duel.", "duel": duel_payload(duel, request.user)}, status=400)
+        duel.opponent_score = score
+
+    awarded = 0
+    if duel.challenger_score is not None and duel.opponent_score is not None:
+        duel.status = DuelChallenge.Status.COMPLETED
+        duel.completed_at = timezone.now()
+        if duel.challenger_score > duel.opponent_score:
+            duel.winner = duel.challenger
+        elif duel.opponent_score > duel.challenger_score:
+            duel.winner = duel.opponent
+        else:
+            duel.winner = None
+        if duel.winner:
+            state, _ = UserGameState.objects.get_or_create(user=duel.winner)
+            state.points += duel.reward_points
+            state.save(update_fields=["points", "updated_at"])
+            awarded = duel.reward_points
+
+    duel.save()
+    return Response({"duel": duel_payload(duel, request.user), "awarded": awarded})

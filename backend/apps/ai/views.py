@@ -56,12 +56,15 @@ Do not invent vocabulary."""
 
 
 CHAT_SYSTEM = """You are Jyoo, a warm Nepalbhasa practice partner for beginners.
-Use short, friendly English. Use only the provided known_words and known_phrases mapping.
+Have a genuine, natural conversation in friendly English while gently turning moments into practice.
+Use only the provided known_words and known_phrases mapping for Nepalbhasa translations.
 Return JSON only: {"reply": string, "practice": string, "next_prompt": string}.
-Keep reply under 28 words, practice under 10 words, next_prompt under 16 words.
-If asked how to say an English word, use the exact mapped phrase. Never substitute a different known word.
+Keep reply under 55 words, practice under 10 words, next_prompt under 18 words.
+If asked how to say an English word, use the exact mapped phrase when it exists.
+If the requested translation is not in known_phrases, say you do not know that one yet and offer a related known phrase.
 Set practice to an exact Nepalbhasa phrase only when the learner should hear/say it; otherwise use "".
-Do not claim fluency, do not invent translations, and do not reveal lesson answers unless the user asks directly."""
+You may roleplay, ask follow-up questions, correct gently, explain cultural context, or make a tiny quiz.
+Do not claim fluency, do not invent translations, and do not reveal lesson quiz answers unless the user asks directly."""
 
 
 PROGRESS_SYSTEM = """You are Jyoo, a concise learning coach.
@@ -150,10 +153,8 @@ def chat(request):
     serializer.is_valid(raise_exception=True)
     payload = serializer.validated_data
     local_result = local_chat(payload)
-    if local_result["practice"]:
-        return Response({"source": "local", **local_result})
     try:
-        result = sanitize_chat_result(payload, generate_json(CHAT_SYSTEM, chat_prompt_payload(payload), max_tokens=170))
+        result = sanitize_chat_result(payload, generate_json(CHAT_SYSTEM, chat_prompt_payload(payload), max_tokens=260))
         source = "gemini"
     except GeminiUnavailable:
         result = local_result

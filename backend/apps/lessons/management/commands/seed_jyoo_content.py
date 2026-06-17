@@ -9,6 +9,8 @@ SECTIONS = [
     ("Family & Home", "Words heard around kitchens and rooftops.", "#58CC02"),
     ("Market Moves", "Phrases for tea, snacks, and brave bargaining.", "#FFCF4F"),
     ("Stories & Streets", "Directions, memories, and tiny legends.", "#FF8B5C"),
+    ("Tea Shop Talk", "Small orders, prices, and polite repeats.", "#CFF0FD"),
+    ("Real Street Practice", "Useful courtyard sentences from words you already trust.", "#F7E7DF"),
 ]
 
 LESSONS = [
@@ -36,6 +38,18 @@ LESSONS = [
     ("I Remember", "Talk about memory", "joy", [("Remember", "samjhay"), ("I", "ji"), ("Home", "chhen")]),
     ("Say It Again", "Ask for one more try", "cute", [("Again", "puna"), ("Say", "dha"), ("Please", "binti")]),
     ("Courtyard Keeper", "Review your first journey", "excited", [("I learn Nepalbhasa", "ji Nepalbhasa sikay"), ("Temple nearby", "dega neta"), ("Thank you, see you", "subhay yana")]),
+    ("Tea First", "Order the one thing everyone understands", "delighted", [("Tea", "chaa"), ("Give", "biu"), ("Please", "binti")]),
+    ("Ask The Price", "Start bargaining without over-talking", "dogged", [("How much", "guli"), ("This", "thwo"), ("Cheap", "sasto")]),
+    ("Not That One", "Choose, refuse, and keep it kind", "neutral", [("This", "thwo"), ("No", "makhu"), ("Okay", "jyu")]),
+    ("Good Food", "Praise the kitchen properly", "joy", [("Delicious", "mitho"), ("Rice", "ja"), ("Thank you", "lasakusa")]),
+    ("Bring It Here", "Tiny commands for real rooms", "cute", [("Come", "wa"), ("Here", "thwo"), ("Give", "biu")]),
+    ("Repeat Please", "Ask again when the sound is fast", "dogged", [("Again", "puna"), ("Say", "dha"), ("Please", "binti")]),
+    ("Find The Temple", "Ask directions without a full speech", "delighted", [("Where", "gana"), ("Temple", "dega"), ("Nearby", "neta")]),
+    ("Turn In The Alley", "Left, right, go", "neutral", [("Left", "dabu"), ("Right", "jwa"), ("Go", "ya")]),
+    ("Listen Better", "Slow practice for real conversations", "dogged", [("Listen", "nya"), ("Carefully", "ramro"), ("Again", "puna")]),
+    ("I Am A Learner", "Say your beginner sentence with pride", "excited", [("I", "ji"), ("Nepalbhasa", "Nepalbhasa"), ("Learn", "sikay")]),
+    ("Home Memory", "Talk about where words live", "joy", [("Remember", "samjhay"), ("Home", "chhen"), ("Mother", "maa")]),
+    ("Polite Exit", "End a small conversation cleanly", "cute", [("Thank you", "lasakusa"), ("See you", "yana"), ("Again", "puna")]),
 ]
 
 PRACTICE_GAMES = [
@@ -233,4 +247,5 @@ class Command(BaseCommand):
             for pair_order, (prompt, answer) in enumerate(pairs, start=1):
                 PracticePair.objects.create(game=game, prompt=prompt, answer=answer, order=pair_order)
 
-        self.stdout.write(self.style.SUCCESS("Seeded 24 lessons, 96 questions, 4 practice games, and 24 practice pairs."))
+        lesson_count = len(LESSONS)
+        self.stdout.write(self.style.SUCCESS(f"Seeded {lesson_count} lessons, {lesson_count * 4} questions, 4 practice games, and 24 practice pairs."))

@@ -6,7 +6,7 @@ import { BackButton } from '../components/BackButton';
 import { JyooMascot } from '../components/JyooMascot';
 import { useToast } from '../components/ToastProvider';
 import { BrandColors, BrandFonts } from '../constants/Brand';
-import { api, FriendRequestItem, PublicJyooUser } from '../lib/api';
+import { api, DuelChallenge, FriendRequestItem, PublicJyooUser } from '../lib/api';
 
 type SearchResult =
   | { exists: false; phone_number: string; invite_message: string }
@@ -23,6 +23,7 @@ export default function FriendsScreen() {
   const toast = useToast();
   const [phone, setPhone] = useState('');
   const [friends, setFriends] = useState<PublicJyooUser[]>([]);
+  const [duels, setDuels] = useState<DuelChallenge[]>([]);
   const [incoming, setIncoming] = useState<FriendRequestItem[]>([]);
   const [outgoing, setOutgoing] = useState<FriendRequestItem[]>([]);
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
@@ -31,6 +32,7 @@ export default function FriendsScreen() {
   const loadFriends = async () => {
     const data = await api.friends();
     setFriends(data.friends);
+    setDuels(data.duels || []);
     setIncoming(data.incoming_requests);
     setOutgoing(data.outgoing_requests);
   };
@@ -89,6 +91,38 @@ export default function FriendsScreen() {
       toast.show(action === 'accept' ? 'Friend request accepted.' : 'Friend request rejected.', 'success');
     } catch (error) {
       toast.show(error instanceof Error ? error.message : 'Try again.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const startDuel = async (friend: PublicJyooUser) => {
+    setLoading(true);
+    try {
+      await api.createDuel(friend.id, {
+        title: 'Bahal Blitz',
+        prompt: 'Five fast matches. Highest score takes the courtyard crown.',
+        reward_points: 25,
+      });
+      await loadFriends();
+      toast.show(`Duel sent to ${friend.display_name}.`, 'success');
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : 'Could not start duel.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const playDuel = async (duel: DuelChallenge) => {
+    setLoading(true);
+    try {
+      const score = Math.floor(62 + Math.random() * 39);
+      const response = await api.submitDuelScore(duel.id, score);
+      await loadFriends();
+      const won = response.duel.status === 'completed' && response.duel.winner_id && response.awarded > 0;
+      toast.show(won ? `You won +${response.awarded} points.` : `Submitted ${score}. Waiting for the other score.`, 'success');
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : 'Could not submit duel.', 'error');
     } finally {
       setLoading(false);
     }
@@ -175,6 +209,32 @@ export default function FriendsScreen() {
         </View>
       )}
 
+      {duels.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Courtyard duels</Text>
+          {duels.slice(0, 5).map((duel) => (
+            <View key={duel.id} style={styles.duelRow}>
+              <View style={styles.duelCopy}>
+                <Text style={styles.duelTitle}>{duel.title}</Text>
+                <Text style={styles.friendStatus}>
+                  vs {duel.other.display_name} · +{duel.reward_points} · {duel.status}
+                </Text>
+                <Text style={styles.duelScore}>
+                  {duel.challenger_score ?? '-'} / {duel.opponent_score ?? '-'}
+                </Text>
+              </View>
+              {duel.viewer_has_played ? (
+                <Text style={styles.statusText}>{duel.status === 'completed' ? (duel.winner_id ? 'Resolved' : 'Draw') : 'Waiting'}</Text>
+              ) : (
+                <Pressable onPress={() => playDuel(duel)} style={styles.duelButton} disabled={loading}>
+                  <Text style={styles.duelButtonText}>Play</Text>
+                </Pressable>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Your friends</Text>
         {friends.length === 0 ? (
@@ -188,6 +248,9 @@ export default function FriendsScreen() {
                 <Text style={styles.friendStatus}>{friend.points} points</Text>
               </View>
               <Text style={styles.streak}>{friend.streak}d</Text>
+              <Pressable onPress={() => startDuel(friend)} style={styles.quickDuel} disabled={loading}>
+                <Text style={styles.quickDuelText}>Duel</Text>
+              </Pressable>
             </Pressable>
           ))
         )}
@@ -239,12 +302,20 @@ const styles = StyleSheet.create({
   section: { marginTop: 28 },
   sectionTitle: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 25, marginBottom: 10 },
   friend: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  duelRow: { minHeight: 86, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, backgroundColor: '#F6F8FA', paddingHorizontal: 14, paddingVertical: 10, marginBottom: 8 },
+  duelCopy: { flex: 1 },
+  duelTitle: { color: BrandColors.ink, fontFamily: BrandFonts.display, fontSize: 22, lineHeight: 23 },
+  duelScore: { color: BrandColors.coral, fontFamily: BrandFonts.number, fontSize: 18, marginTop: 2 },
+  duelButton: { borderRadius: 17, backgroundColor: BrandColors.ink, paddingHorizontal: 14, paddingVertical: 10 },
+  duelButtonText: { color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 14 },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: BrandColors.yellow },
   avatarText: { color: BrandColors.ink, fontFamily: BrandFonts.number, fontSize: 20 },
   friendCopy: { flex: 1 },
   friendName: { color: BrandColors.ink, fontFamily: BrandFonts.nav, fontSize: 17 },
   friendStatus: { color: '#777b8e', fontFamily: BrandFonts.body, fontSize: 13 },
   streak: { color: BrandColors.coral, fontFamily: BrandFonts.number, fontSize: 18 },
+  quickDuel: { borderRadius: 14, backgroundColor: '#fff4cf', paddingHorizontal: 10, paddingVertical: 7 },
+  quickDuelText: { color: BrandColors.ink, fontFamily: BrandFonts.button, fontSize: 12 },
   smallAccept: { borderRadius: 15, backgroundColor: '#58cc02', paddingHorizontal: 12, paddingVertical: 8 },
   smallAcceptText: { color: BrandColors.white, fontFamily: BrandFonts.button, fontSize: 14 },
   empty: { color: '#777b8e', fontFamily: BrandFonts.body, fontSize: 15, lineHeight: 21 },

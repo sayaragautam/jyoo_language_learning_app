@@ -38,6 +38,25 @@ export type FriendRequestItem = {
   created_at: string;
 };
 
+export type DuelChallenge = {
+  id: number;
+  title: string;
+  prompt: string;
+  reward_points: number;
+  status: 'pending' | 'active' | 'completed' | 'cancelled';
+  challenger: PublicJyooUser;
+  opponent: PublicJyooUser;
+  other: PublicJyooUser;
+  challenger_score: number | null;
+  opponent_score: number | null;
+  viewer_score: number | null;
+  viewer_has_played: boolean;
+  both_played: boolean;
+  winner_id: number | null;
+  created_at: string;
+  completed_at: string | null;
+};
+
 export type BackendQuestion = {
   id: number;
   prompt: string;
@@ -250,6 +269,7 @@ export const api = {
   friends: () =>
     request<{
       friends: PublicJyooUser[];
+      duels: DuelChallenge[];
       incoming_requests: FriendRequestItem[];
       outgoing_requests: FriendRequestItem[];
     }>('/social/friends/'),
@@ -278,7 +298,17 @@ export const api = {
       body: JSON.stringify({ action }),
     }),
   leaderboard: () => request<{ leaderboard: PublicJyooUser[] }>('/social/leaderboard/'),
-  friendProfile: (userId: string | number) => request<{ user: PublicJyooUser & { is_self: boolean } }>(`/social/friends/${userId}/`),
+  friendProfile: (userId: string | number) => request<{ user: PublicJyooUser & { is_self: boolean }; duels: DuelChallenge[] }>(`/social/friends/${userId}/`),
+  createDuel: (opponentId: number, payload: { title?: string; prompt?: string; reward_points?: number } = {}) =>
+    request<{ duel: DuelChallenge }>('/social/friends/duels/', {
+      method: 'POST',
+      body: JSON.stringify({ opponent_id: opponentId, ...payload }),
+    }),
+  submitDuelScore: (duelId: number, score: number) =>
+    request<{ duel: DuelChallenge; awarded: number }>(`/social/friends/duels/${duelId}/score/`, {
+      method: 'POST',
+      body: JSON.stringify({ score }),
+    }),
   lessons: () => request<{ lessons: BackendLesson[] }>('/lessons/'),
   practiceGames: () => request<{ practice_games: PracticeGame[] }>('/lessons/practice-games/'),
   aiHint: (payload: AiTutorPayload) =>
